@@ -47,6 +47,7 @@ export type ModelPrice = {
   effectiveFrom: string;
 };
 
+/** Null: this role may not see balances. */
 export type BillingSnapshot =
-  | { state: "not_configured" | "unavailable" }
-  | { state: "ready"; accounts: LedgerAccount[]; entries: LedgerEntry[]; requests: GatewayRequest[]; prices: ModelPrice[] };
+  | { state: "unavailable" }
+  | { state: "ready"; accounts: LedgerAccount[] | null; entries: LedgerEntry[] | null; requests: GatewayRequest[]; prices: ModelPrice[] };

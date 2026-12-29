@@ -1,4 +1,6 @@
 import type { LucideIcon } from "lucide-react";
+
+import type { Permission } from "@/types/identity";
 import {
   Activity,
   AlertTriangle,
@@ -40,6 +42,8 @@ export type NavigationItem = {
   description: string;
   source: "Helicone" | "AetherGate" | "Shared";
   capabilities: string[];
+  /** Pages without one are for platform administrators. */
+  permission?: Permission;
 };
 
 export type NavigationGroup = {
@@ -87,13 +91,13 @@ export const navigationGroups: NavigationGroup[] = [
   {
     name: "Enterprise",
     items: [
-      { name: "Organizations", href: "/organizations", icon: Building2, description: "Manage customer organizations, tenancy, lifecycle, and policy inheritance.", source: "AetherGate", capabilities: ["Tenant lifecycle", "Domains", "Status", "Data region", "Policy inheritance"] },
+      { name: "Organizations", href: "/organizations", permission: "organizations.read", icon: Building2, description: "Manage customer organizations, tenancy, lifecycle, and policy inheritance.", source: "AetherGate", capabilities: ["Tenant lifecycle", "Domains", "Status", "Data region", "Policy inheritance"] },
       { name: "Workspaces", href: "/workspaces", icon: Box, description: "Partition teams, environments, and AI programs inside an organization.", source: "AetherGate", capabilities: ["Environment scopes", "Members", "Projects", "Budgets", "Model policy"] },
       { name: "Projects", href: "/projects", icon: ChartNoAxesCombined, description: "Attribute model usage and governance to enterprise initiatives.", source: "AetherGate", capabilities: ["Applications", "Owners", "Budget", "Keys", "Usage intelligence"] },
-      { name: "Members", href: "/members", icon: Users, description: "Manage identities, invitations, roles, and enterprise access.", source: "Shared", capabilities: ["Invitations", "Roles", "Teams", "SSO state", "Access review"] },
-      { name: "API keys", href: "/api-keys", icon: KeyRound, description: "Issue, scope, rotate, revoke, and audit gateway credentials.", source: "Shared", capabilities: ["Virtual keys", "Model scope", "Rate limits", "Expiration", "Rotation", "Usage"] },
+      { name: "Members", href: "/members", permission: "users.manage", icon: Users, description: "Manage identities, invitations, roles, and enterprise access.", source: "Shared", capabilities: ["Invitations", "Roles", "Teams", "SSO state", "Access review"] },
+      { name: "API keys", href: "/api-keys", permission: "keys.read", icon: KeyRound, description: "Issue, scope, rotate, revoke, and audit gateway credentials.", source: "Shared", capabilities: ["Virtual keys", "Model scope", "Rate limits", "Expiration", "Rotation", "Usage"] },
       { name: "Budgets", href: "/budgets", icon: CircleDollarSign, description: "Set and enforce budgets across organizations, workspaces, and projects.", source: "AetherGate", capabilities: ["Budget hierarchy", "Thresholds", "Forecast", "Enforcement", "Notifications"] },
-      { name: "Billing", href: "/billing", icon: CircleDollarSign, description: "Manage credits, contract pricing, statements, and reconciliation.", source: "Shared", capabilities: ["Credits", "Contracts", "Price books", "Statements", "Reconciliation"] },
+      { name: "Billing", href: "/billing", permission: "usage.read", icon: CircleDollarSign, description: "Manage credits, contract pricing, statements, and reconciliation.", source: "Shared", capabilities: ["Credits", "Contracts", "Price books", "Statements", "Reconciliation"] },
       { name: "Vault", href: "/vault", icon: LockKeyhole, description: "Protect provider credentials and sensitive gateway configuration.", source: "Helicone", capabilities: ["Provider keys", "Encryption", "Rotation", "Access audit", "Secret references"] },
       { name: "Audit", href: "/audit", icon: ShieldCheck, description: "Review immutable administrative and security events.", source: "AetherGate", capabilities: ["Actor history", "Resource history", "Export", "Retention", "Integrity evidence"] },
       { name: "Settings", href: "/settings", icon: Settings2, description: "Configure organization defaults, SSO, connections, and integrations.", source: "Shared", capabilities: ["Organization", "SSO", "Connections", "Notifications", "Data retention"] },
@@ -107,4 +111,8 @@ export const navigationItems = navigationGroups.flatMap((group) => group.items);
 
 export function getNavigationItem(pathname: string) {
   return navigationItems.find((item) => item.href === pathname);
+}
+
+export function mayOpen(item: NavigationItem | undefined, permissions: Permission[]) {
+  return permissions.includes(item?.permission ?? "platform.manage");
 }

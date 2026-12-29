@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { getOverview, listRequests } from "@/lib/control-plane";
+import { useSession } from "@/lib/session";
 import { modelShare, overviewMetrics as seedOverviewMetrics, requests as seedRequests, trafficSeries } from "@/lib/mock-data";
 import type { LlmRequest, OverviewMetric } from "@/types/observability";
 
@@ -35,6 +36,7 @@ function statusBadge(status: LlmRequest["status"]) {
 }
 
 export function DashboardPage() {
+  const { displayName } = useSession().user;
   const [range, setRange] = useState<RangeKey>("7d");
   const [overviewMetrics, setOverviewMetrics] = useState(seedOverviewMetrics);
   const [requests, setRequests] = useState(seedRequests);
@@ -63,7 +65,7 @@ export function DashboardPage() {
             <Sparkles size={13} />
             Usage intelligence
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">Good afternoon, Holden.</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">Welcome back, {displayName}.</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Your AI estate is healthy. Request volume is growing while cost efficiency and P95 latency remain within policy.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

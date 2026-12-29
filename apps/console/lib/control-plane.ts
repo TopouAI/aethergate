@@ -1,6 +1,6 @@
 import type { LlmRequest, OverviewMetric, RequestStatus } from "@/types/observability";
 import type { APIKeyRecord, Organization } from "@/types/enterprise";
-import type { Member, ModelRecord, Project, Workspace, WorkspaceEnvironment } from "@/types/foundation";
+import type { ModelRecord, Project, Workspace, WorkspaceEnvironment } from "@/types/foundation";
 import type { ProviderConnection, ProviderHealthEvent, ProviderHealthProbe, ProviderHealthSource } from "@/types/provider";
 import type { RoutingPolicy, RoutingStrategy } from "@/types/routing";
 import type { RateLimitDecision, RateLimitMetric, RateLimitRule, RateLimitScope } from "@/types/rate-limit";
@@ -14,8 +14,10 @@ import type { InboxNotification, NotificationCategory, NotificationChannel, Noti
 import type { AuditEvent, AuditExport, AuditIntegrityResult, AuditOutcome, AuditRetentionPolicy, AuditRisk } from "@/types/audit";
 import type { VaultAccessEvent, VaultScopeType, VaultSecret, VaultSecretKind } from "@/types/vault";
 import type { LiteLLMIntegrationStatus } from "@/types/integration";
+import type { Role, Session, UserAccount } from "@/types/identity";
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_AETHERGATE_API_URL ?? "http://localhost:8080/api/v1").replace(/\/$/, "");
+// Same origin: proxy.ts forwards these calls to the API with the session cookie.
+const API_BASE_URL = "/api/v1";
 
 type DataResponse<T> = { data: T };
 type ListResponse<T> = { data: T[]; meta: { count: number; total?: number; source: string } };
@@ -32,8 +34,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...init?.headers },
   });
+  if (response.status === 204) return undefined as T;
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+    // Signed out meanwhile. The login page itself shows the error instead.
+    if (response.status === 401 && window.location.pathname !== "/login") window.location.assign("/login");
     throw new ControlPlaneError(response.status, payload?.error?.code ?? "request_failed", payload?.error?.message ?? `Control-plane request failed with ${response.status}.`);
   }
   return response.json() as Promise<T>;
@@ -100,12 +105,48 @@ export async function createProject(input: { organizationId: string; workspaceId
   return request<DataResponse<Project>>("/projects", { method: "POST", body: JSON.stringify(input) });
 }
 
-export async function listMembers(organizationId: string, signal?: AbortSignal) {
-  return request<ListResponse<Member>>(`/members${queryString({ organizationId })}`, { signal });
+export async function login(email: string, password: string) {
+  return request<DataResponse<Session>>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
 }
 
-export async function inviteMember(input: { organizationId: string; email: string; displayName: string; role: string; invitedBy: string }) {
-  return request<DataResponse<Member>>("/members", { method: "POST", body: JSON.stringify(input) });
+export async function getEnrollment() {
+  return request<DataResponse<{ secret: string; uri: string }>>("/auth/mfa");
+}
+
+export async function verifyMFA(code: string) {
+  return request<DataResponse<Session>>("/auth/mfa", { method: "POST", body: JSON.stringify({ code }) });
+}
+
+export async function logout() {
+  return request<void>("/auth/logout", { method: "POST" });
+}
+
+export async function setPassword(token: string, password: string) {
+  return request<void>("/auth/set-password", { method: "POST", body: JSON.stringify({ token, password }) });
+}
+
+export async function changePassword(currentPassword: string, newPassword: string) {
+  return request<void>("/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+}
+
+export async function listUsers(signal?: AbortSignal) {
+  return request<ListResponse<UserAccount>>("/users", { signal });
+}
+
+export async function createUser(input: { email: string; displayName: string; role: Role; organizationId: string }) {
+  return request<DataResponse<UserAccount> & { passwordToken: string }>("/users", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function changeUser(id: string, action: "disable" | "enable" | "reset-mfa") {
+  return request<DataResponse<UserAccount>>(`/users/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+}
+
+export async function setUserRole(id: string, role: Role) {
+  return request<DataResponse<UserAccount>>(`/users/${encodeURIComponent(id)}/role`, { method: "POST", body: JSON.stringify({ role }) });
+}
+
+export async function resetUserPassword(id: string) {
+  return request<DataResponse<UserAccount> & { passwordToken: string }>(`/users/${encodeURIComponent(id)}/reset-password`, { method: "POST" });
 }
 
 export async function listModels(filters: { q?: string; provider?: string; status?: string } = {}, signal?: AbortSignal) {

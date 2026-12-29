@@ -26,18 +26,6 @@ export type Project = {
   createdAt: string;
 };
 
-export type Member = {
-  id: string;
-  organizationId: string;
-  email: string;
-  displayName: string;
-  status: "active" | "invited" | "suspended";
-  identityProvider: "oidc" | "saml" | "password" | "invitation" | "local";
-  roles: string[];
-  lastActiveAt: string | null;
-  createdAt: string;
-};
-
 export type ModelRecord = {
   id: string;
   provider: string;

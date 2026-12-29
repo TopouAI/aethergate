@@ -1,4 +1,4 @@
-import type { Member, ModelRecord, Project, Workspace } from "@/types/foundation";
+import type { ModelRecord, Project, Workspace } from "@/types/foundation";
 
 export const foundationOrganizationId = "org_topoai";
 
@@ -11,12 +11,6 @@ export const seedProjects: Project[] = [
   { id: "project_engineering_copilot", organizationId: foundationOrganizationId, workspaceId: "ws_engineering", workspace: "Engineering", name: "Engineering Copilot", slug: "engineering-copilot", status: "active", owner: "li.ming@topoai.dev", budgetUsd: 6000, monthlyCostUsd: 2148.42, requests: 184230, createdAt: "2025-12-01T00:00:00Z" },
   { id: "project_code_modernization", organizationId: foundationOrganizationId, workspaceId: "ws_engineering", workspace: "Engineering", name: "Code Modernization", slug: "code-modernization", status: "active", owner: "wang.lei@topoai.dev", budgetUsd: 3000, monthlyCostUsd: 631.88, requests: 67341, createdAt: "2026-02-08T00:00:00Z" },
   { id: "project_finance_analyst", organizationId: foundationOrganizationId, workspaceId: "ws_business", workspace: "Business Operations", name: "Finance Analyst", slug: "finance-analyst", status: "active", owner: "finance@topoai.dev", budgetUsd: 2500, monthlyCostUsd: 994.16, requests: 52101, createdAt: "2026-03-16T00:00:00Z" },
-];
-
-export const seedMembers: Member[] = [
-  { id: "member_holden", organizationId: foundationOrganizationId, email: "holden@topoai.dev", displayName: "Holden", status: "active", identityProvider: "oidc", roles: ["owner"], lastActiveAt: "2026-07-14T13:58:00+08:00", createdAt: "2025-11-18T00:00:00Z" },
-  { id: "member_liming", organizationId: foundationOrganizationId, email: "li.ming@topoai.dev", displayName: "Li Ming", status: "active", identityProvider: "oidc", roles: ["admin"], lastActiveAt: "2026-07-14T13:58:00+08:00", createdAt: "2025-12-01T00:00:00Z" },
-  { id: "member_wanglei", organizationId: foundationOrganizationId, email: "wang.lei@topoai.dev", displayName: "Wang Lei", status: "active", identityProvider: "oidc", roles: ["developer"], lastActiveAt: "2026-07-14T13:58:00+08:00", createdAt: "2026-02-08T00:00:00Z" },
 ];
 
 export const seedModels: ModelRecord[] = [

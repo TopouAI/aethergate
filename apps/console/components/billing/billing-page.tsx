@@ -64,15 +64,16 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
       <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5">
         {header}
         <div className="glass-panel rounded-2xl p-6 text-sm text-slate-300">
-          {snapshot.state === "not_configured"
-            ? "Billing is off. Start the API with PostgreSQL, then set the same AETHERGATE_ADMIN_TOKEN for the API and the Console server."
-            : "The ledger cannot be read right now. Check that the API is running and that both sides use the same AETHERGATE_ADMIN_TOKEN."}
+          The ledger cannot be read right now. Check that the API is running with PostgreSQL.
         </div>
       </div>
     );
   }
 
-  const { accounts, entries, requests, prices } = snapshot;
+  const { requests, prices } = snapshot;
+  const accounts = snapshot.accounts ?? [];
+  const entries = snapshot.entries ?? [];
+  const showsBalance = snapshot.accounts !== null;
   const currencyOf = new Map(accounts.map((account) => [account.organizationId, account.currency]));
   const nameOf = new Map(accounts.map((account) => [account.organizationId, account.organizationName]));
   const review = requests.filter((request) => request.status === "needs_review").length;
@@ -81,7 +82,7 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
     { label: "Held by running calls", value: totals(accounts.map((a) => ({ currency: a.currency, micros: a.heldMicros }))), hint: "Returned or charged when calls end", icon: Hourglass },
     { label: "Charged", value: totals(requests.map((r) => ({ currency: currencyOf.get(r.organizationId) ?? "CNY", micros: r.chargeMicros }))), hint: `Latest ${requests.length} requests`, icon: ReceiptText },
     { label: "Needs review", value: String(review), hint: "Usage could not be confirmed", icon: AlertTriangle },
-  ];
+  ].slice(showsBalance ? 0 : 2);
 
   return (
     <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5">
@@ -99,7 +100,7 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
         ))}
       </section>
 
-      <Panel title="Accounts" hint="Available = balance − held. New calls are refused when it runs out.">
+      {showsBalance && <Panel title="Accounts" hint="Available = balance − held. New calls are refused when it runs out.">
         <DataTable label="Accounts" empty={accounts.length === 0} head={[["Customer", "left"], ["Balance", "right"], ["Held", "right"], ["Available", "right"]]}>
           {accounts.map((a) => (
             <tr key={a.organizationId}>
@@ -110,7 +111,7 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
             </tr>
           ))}
         </DataTable>
-      </Panel>
+      </Panel>}
 
       <Panel title="Requests" hint="Latest 50 calls through the edge. Times are in Beijing time.">
         <DataTable label="Requests" empty={requests.length === 0} head={[["Time", "left"], ["Customer", "left"], ["Model", "left"], ["Status", "left"], ["Input", "right"], ["Cached", "right"], ["Output", "right"], ["First token", "right"], ["Charge", "right"]]}>
@@ -131,7 +132,7 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
       </Panel>
 
       <div className="grid gap-5 2xl:grid-cols-2">
-        <Panel title="Ledger entries" hint="Append-only. Mistakes are corrected with a new entry.">
+        {showsBalance && <Panel title="Ledger entries" hint="Append-only. Mistakes are corrected with a new entry.">
           <DataTable label="Ledger entries" empty={entries.length === 0} head={[["Time", "left"], ["Customer", "left"], ["Type", "left"], ["By", "left"], ["Amount", "right"], ["Balance after", "right"]]}>
             {entries.map((e) => {
               const currency = currencyOf.get(e.organizationId) ?? "CNY";
@@ -140,14 +141,14 @@ export function BillingPage({ snapshot }: { snapshot: BillingSnapshot }) {
                   <td>{time.format(new Date(e.createdAt))}</td>
                   <td>{nameOf.get(e.organizationId) ?? e.organizationId}</td>
                   <td>{entryKind[e.kind]}</td>
-                  <td>{e.createdBy}</td>
+                  <td>{e.createdBy || "—"}</td>
                   <td className="text-right text-slate-100">{e.amountMicros > 0 ? "+" : ""}{money(e.amountMicros, currency, 6)}</td>
                   <td className="text-right">{money(e.balanceAfterMicros, currency, 6)}</td>
                 </tr>
               );
             })}
           </DataTable>
-        </Panel>
+        </Panel>}
         <Panel title="Prices per million tokens" hint="Prices are versioned. A change never affects past charges.">
           <DataTable label="Prices" empty={prices.length === 0} head={[["Model", "left"], ["Applies to", "left"], ["Input", "right"], ["Cached", "right"], ["Output", "right"], ["From", "right"]]}>
             {prices.map((p) => (
