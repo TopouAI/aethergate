@@ -94,6 +94,11 @@ jobs:
           set -a; source deploy/compose/core/.env; set +a
           AETHERGATE_SMOKE_API_URL=http://127.0.0.1:8080 AETHERGATE_SMOKE_EDGE_URL=http://127.0.0.1:8090 \
           go test -count=1 -v ./tests/smoke/ 2>&1 | tee "$RUNNER_TEMP/tests.txt"
+      - name: Operator scripts
+        working-directory: deploy/compose/core
+        run: |
+          bash verify.sh
+          bash backup.sh
       - name: Logs
         if: failure()
         working-directory: deploy/compose/core
