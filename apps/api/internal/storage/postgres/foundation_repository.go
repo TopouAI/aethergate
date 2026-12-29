@@ -93,65 +93,6 @@ func (r *Repository) CreateProject(ctx context.Context, project platform.Project
 	return project, nil
 }
 
-func (r *Repository) ListMembers(ctx context.Context, organizationID string) ([]platform.Member, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT m.id, m.organization_id, m.email, m.display_name, m.status, m.identity_provider,
-		       COALESCE(array_agg(DISTINCT rb.role_key) FILTER (WHERE rb.role_key IS NOT NULL), '{}'),
-		       m.last_active_at, m.created_at
-		FROM members m
-		LEFT JOIN role_bindings rb ON rb.member_id = m.id
-		WHERE m.organization_id = $1 AND m.deleted_at IS NULL
-		GROUP BY m.id
-		ORDER BY m.created_at DESC`, organizationID)
-	if err != nil {
-		return nil, fmt.Errorf("list members: %w", err)
-	}
-	defer rows.Close()
-	items := make([]platform.Member, 0)
-	for rows.Next() {
-		var item platform.Member
-		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.Email, &item.DisplayName, &item.Status, &item.IdentityProvider, &item.Roles, &item.LastActiveAt, &item.CreatedAt); err != nil {
-			return nil, fmt.Errorf("scan member: %w", err)
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
-}
-
-func (r *Repository) CreateMember(ctx context.Context, member platform.Member, role, invitedBy string) (platform.Member, error) {
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return platform.Member{}, fmt.Errorf("begin member transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	_, err = tx.Exec(ctx, `
-		INSERT INTO members(id, organization_id, email, display_name, status, identity_provider, last_active_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, member.ID, member.OrganizationID, member.Email, member.DisplayName, member.Status, member.IdentityProvider, member.LastActiveAt, member.CreatedAt)
-	if isForeignKeyViolation(err) {
-		return platform.Member{}, platform.ErrNotFound
-	}
-	if isUniqueViolation(err) {
-		return platform.Member{}, platform.ErrConflict
-	}
-	if err != nil {
-		return platform.Member{}, fmt.Errorf("create member: %w", err)
-	}
-	bindingID := "binding_" + member.ID + "_" + role
-	_, err = tx.Exec(ctx, `
-		INSERT INTO role_bindings(id, organization_id, member_id, role_key, scope_type, scope_id, created_by)
-		VALUES ($1, $2, $3, $4, 'organization', $2, $5)`, bindingID, member.OrganizationID, member.ID, role, invitedBy)
-	if isForeignKeyViolation(err) {
-		return platform.Member{}, &platform.ValidationError{Code: "member_role_invalid", Message: "The selected member role does not exist."}
-	}
-	if err != nil {
-		return platform.Member{}, fmt.Errorf("create role binding: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return platform.Member{}, fmt.Errorf("commit member: %w", err)
-	}
-	return member, nil
-}
-
 func (r *Repository) ListModels(ctx context.Context, filter platform.ModelFilter) ([]platform.Model, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, provider, display_name, status, context_window, max_output_tokens,

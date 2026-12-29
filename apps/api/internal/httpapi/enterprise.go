@@ -76,6 +76,11 @@ func (h *enterpriseHandler) listAPIKeys(w http.ResponseWriter, r *http.Request) 
 		writePlatformError(w, err, "api_keys_unavailable", "API keys could not be loaded.")
 		return
 	}
+	if principalFrom(r.Context()).Role.IsCustomer() {
+		for index := range keys { // staff names stay internal
+			keys[index].CreatedBy = ""
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": keys,
 		"meta": map[string]any{"count": len(keys), "source": h.source},

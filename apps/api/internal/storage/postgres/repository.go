@@ -50,7 +50,7 @@ func (r *Repository) ListOrganizations(ctx context.Context, filter platform.Orga
 		SELECT o.id, o.name, o.slug, o.status, o.plan, o.region,
 		       (SELECT count(*) FROM workspaces w WHERE w.organization_id = o.id AND w.deleted_at IS NULL),
 		       (SELECT count(*) FROM projects p WHERE p.organization_id = o.id AND p.deleted_at IS NULL),
-		       (SELECT count(*) FROM members m WHERE m.organization_id = o.id AND m.deleted_at IS NULL),
+		       (SELECT count(*) FROM users u WHERE u.organization_id = o.id AND u.status = 'active'),
 		       o.monthly_cost_usd, o.budget_usd, o.request_count, o.owner_email, o.created_at
 		FROM organizations o
 		WHERE o.deleted_at IS NULL
@@ -84,7 +84,7 @@ func (r *Repository) GetOrganization(ctx context.Context, id string) (platform.O
 		SELECT o.id, o.name, o.slug, o.status, o.plan, o.region,
 		       (SELECT count(*) FROM workspaces w WHERE w.organization_id = o.id AND w.deleted_at IS NULL),
 		       (SELECT count(*) FROM projects p WHERE p.organization_id = o.id AND p.deleted_at IS NULL),
-		       (SELECT count(*) FROM members m WHERE m.organization_id = o.id AND m.deleted_at IS NULL),
+		       (SELECT count(*) FROM users u WHERE u.organization_id = o.id AND u.status = 'active'),
 		       o.monthly_cost_usd, o.budget_usd, o.request_count, o.owner_email, o.created_at
 		FROM organizations o
 		WHERE o.id = $1 AND o.deleted_at IS NULL`, id)

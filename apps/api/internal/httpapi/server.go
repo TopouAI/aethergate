@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/topoai/aethergate/apps/api/internal/identity"
 	"github.com/topoai/aethergate/apps/api/internal/platform"
+	"github.com/topoai/aethergate/internal/ledger"
 )
 
 type requestRecord struct {
@@ -41,16 +43,34 @@ type server struct {
 	requests []requestRecord
 }
 
+// Options wires the handler. Without Identity and without OpenAccess nobody
+// can sign in and only ServiceToken works.
+type Options struct {
+	Repository   platform.Repository
+	Source       string
+	Ledger       ledger.Store
+	Identity     *identity.Service
+	ServiceToken string
+	// OpenAccess treats every caller as an administrator. Sample data only.
+	OpenAccess bool
+}
+
+// NewHandler serves sample data from memory without a login.
 func NewHandler(logger *slog.Logger) http.Handler {
-	return NewHandlerWithRepository(logger, platform.NewMemoryRepository(), "development-memory")
+	return NewHandlerWithOptions(logger, Options{Repository: platform.NewMemoryRepository(), Source: "development-memory", OpenAccess: true})
 }
 
-func NewHandlerWithRepository(logger *slog.Logger, repository platform.Repository, source string) http.Handler {
-	return NewHandlerWithBilling(logger, repository, source, Billing{})
+func NewHandlerWithOptions(logger *slog.Logger, options Options) http.Handler {
+	gate := &gate{logger: logger, serviceToken: options.ServiceToken, open: options.OpenAccess}
+	if options.Identity != nil {
+		gate.sessions = options.Identity
+	}
+	return newHandler(logger, options, gate)
 }
 
-func NewHandlerWithBilling(logger *slog.Logger, repository platform.Repository, source string, billing Billing) http.Handler {
+func newHandler(logger *slog.Logger, options Options, gate *gate) http.Handler {
 	s := &server{logger: logger, requests: developmentRequests()}
+	repository, source := options.Repository, options.Source
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.health)
@@ -71,8 +91,9 @@ func NewHandlerWithBilling(logger *slog.Logger, repository platform.Repository, 
 	registerAuditRoutes(mux, repository, source)
 	registerVaultRoutes(mux, repository, source)
 	registerLiteLLMRoutes(mux)
-	registerBillingRoutes(mux, logger, billing)
-	return s.recoverPanic(s.accessLog(s.cors(mux)))
+	registerBillingRoutes(mux, logger, options.Ledger)
+	registerIdentityRoutes(mux, logger, options.Identity)
+	return s.recoverPanic(s.accessLog(gate.protect(mux)))
 }
 
 func (s *server) health(w http.ResponseWriter, _ *http.Request) {
@@ -138,19 +159,6 @@ func (s *server) recoverPanic(next http.Handler) http.Handler {
 				writeError(w, http.StatusInternalServerError, "internal_error", "An unexpected error occurred.")
 			}
 		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-func (s *server) cors(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-AetherGate-Actor")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
 		next.ServeHTTP(w, r)
 	})
 }

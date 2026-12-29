@@ -14,7 +14,6 @@ type MemoryRepository struct {
 	apiKeys                        []APIKey
 	workspaces                     []Workspace
 	projects                       []Project
-	members                        []Member
 	models                         []Model
 	providers                      []ProviderConnection
 	routingPolicies                []RoutingPolicy
@@ -46,7 +45,6 @@ func NewMemoryRepository() *MemoryRepository {
 		apiKeys:                        developmentAPIKeys(),
 		workspaces:                     developmentWorkspaces(),
 		projects:                       developmentProjects(),
-		members:                        developmentMembers(),
 		models:                         developmentModels(),
 		providers:                      developmentProviders(),
 		routingPolicies:                developmentRoutingPolicies(),

@@ -14,7 +14,7 @@ import (
 
 const testAdminToken = "test-admin-token-0123456789"
 
-func billingRequest(t *testing.T, billing Billing, method, path, token, body string) *httptest.ResponseRecorder {
+func billingRequest(t *testing.T, options Options, method, path, token, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -23,32 +23,33 @@ func billingRequest(t *testing.T, billing Billing, method, path, token, body str
 	}
 	request.Header.Set("X-AetherGate-Actor", "ops@example.test")
 	response := httptest.NewRecorder()
-	NewHandlerWithBilling(logger, platform.NewMemoryRepository(), "test", billing).ServeHTTP(response, request)
+	options.Repository = platform.NewMemoryRepository()
+	NewHandlerWithOptions(logger, options).ServeHTTP(response, request)
 	return response
 }
 
 func TestBillingIsClosedWithoutTokenOrStore(t *testing.T) {
 	store := ledger.NewMemory()
 	for name, test := range map[string]struct {
-		billing Billing
+		options Options
 		token   string
 		status  int
 	}{
-		"no store":      {Billing{AdminToken: testAdminToken}, testAdminToken, 503},
-		"no token set":  {Billing{Store: store}, "", 503},
-		"weak token":    {Billing{Store: store, AdminToken: "short"}, "short", 503},
-		"missing token": {Billing{Store: store, AdminToken: testAdminToken}, "", 401},
-		"wrong token":   {Billing{Store: store, AdminToken: testAdminToken}, "x", 401},
-		"right token":   {Billing{Store: store, AdminToken: testAdminToken}, testAdminToken, 200},
+		"no store":      {Options{ServiceToken: testAdminToken}, testAdminToken, 503},
+		"no token set":  {Options{Ledger: store}, "", 401},
+		"weak token":    {Options{Ledger: store, ServiceToken: "short"}, "short", 401},
+		"missing token": {Options{Ledger: store, ServiceToken: testAdminToken}, "", 401},
+		"wrong token":   {Options{Ledger: store, ServiceToken: testAdminToken}, "x", 401},
+		"right token":   {Options{Ledger: store, ServiceToken: testAdminToken}, testAdminToken, 200},
 	} {
-		if response := billingRequest(t, test.billing, http.MethodGet, "/api/v1/billing/accounts", test.token, ""); response.Code != test.status {
+		if response := billingRequest(t, test.options, http.MethodGet, "/api/v1/billing/accounts", test.token, ""); response.Code != test.status {
 			t.Errorf("%s: %d, want %d", name, response.Code, test.status)
 		}
 	}
 }
 
 func TestBillingWrites(t *testing.T) {
-	billing := Billing{Store: ledger.NewMemory(), AdminToken: testAdminToken}
+	billing := Options{Ledger: ledger.NewMemory(), ServiceToken: testAdminToken}
 	topup := `{"organizationId":"org","kind":"topup","amountMicros":5000000,"idempotencyKey":"wire-1"}`
 	for _, test := range []struct {
 		name, path, body string
@@ -69,7 +70,7 @@ func TestBillingWrites(t *testing.T) {
 			t.Errorf("%s: %d, want %d: %s", test.name, response.Code, test.status, response.Body)
 		}
 	}
-	accounts, _ := billing.Store.Accounts(t.Context())
+	accounts, _ := billing.Ledger.Accounts(t.Context())
 	if len(accounts) != 1 || accounts[0].BalanceMicros != 5_000_000 {
 		t.Fatalf("unexpected accounts %+v", accounts)
 	}

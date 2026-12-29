@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/topoai/aethergate/apps/api/internal/httpapi"
+	"github.com/topoai/aethergate/apps/api/internal/identity"
 	"github.com/topoai/aethergate/apps/api/internal/platform"
 	postgresstorage "github.com/topoai/aethergate/apps/api/internal/storage/postgres"
 	"github.com/topoai/aethergate/internal/ledger"
@@ -22,13 +24,25 @@ func main() {
 	repository, repositorySource, closeRepository := configureRepository(logger)
 	defer closeRepository()
 
-	billing, closeBilling := configureBilling(logger)
-	defer closeBilling()
+	options := httpapi.Options{Repository: repository, Source: repositorySource, ServiceToken: os.Getenv("AETHERGATE_ADMIN_TOKEN")}
+	address := envOrDefault("AETHERGATE_API_ADDR", "127.0.0.1:8080")
+	if databaseURL := strings.TrimSpace(os.Getenv("AETHERGATE_DATABASE_URL")); databaseURL != "" {
+		store, accounts := openAccounts(logger, databaseURL)
+		defer store.Close()
+		defer accounts.Close()
+		options.Ledger, options.Identity = store, accounts
+	} else if host, _, err := net.SplitHostPort(address); err != nil || (host != "localhost" && !net.ParseIP(host).IsLoopback()) {
+		// Without a database there are no accounts, so everybody would be an administrator.
+		logger.Error("AETHERGATE_DATABASE_URL is required unless the API listens on localhost only", "address", address)
+		os.Exit(1)
+	} else {
+		logger.Warn("sign-in is off: every local caller is an administrator of sample data")
+		options.OpenAccess = true
+	}
 
 	server := &http.Server{
-		// Local by default: most routes have no login yet.
-		Addr:              envOrDefault("AETHERGATE_API_ADDR", "127.0.0.1:8080"),
-		Handler:           httpapi.NewHandlerWithBilling(logger, repository, repositorySource, billing),
+		Addr:              address,
+		Handler:           httpapi.NewHandlerWithOptions(logger, options),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -80,19 +94,26 @@ func configureRepository(logger *slog.Logger) (platform.Repository, string, func
 	return repository, "postgresql", repository.Close
 }
 
-func configureBilling(logger *slog.Logger) (httpapi.Billing, func()) {
-	databaseURL := strings.TrimSpace(os.Getenv("AETHERGATE_DATABASE_URL"))
-	if databaseURL == "" {
-		return httpapi.Billing{}, func() {}
+func openAccounts(logger *slog.Logger, databaseURL string) (*ledger.Postgres, *identity.Service) {
+	fail := func(message string, err error) {
+		logger.Error(message, "error", err)
+		os.Exit(1)
+	}
+	key, err := identity.ParseKey(os.Getenv("AETHERGATE_AUTH_KEY"))
+	if err != nil {
+		fail("sign-in is not configured", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	store, err := ledger.OpenPostgres(ctx, databaseURL, 10)
 	if err != nil {
-		logger.Error("ledger unavailable", "error", err)
-		os.Exit(1)
+		fail("ledger unavailable", err)
 	}
-	return httpapi.Billing{Store: store, AdminToken: os.Getenv("AETHERGATE_ADMIN_TOKEN")}, store.Close
+	accounts, err := identity.Open(ctx, databaseURL, key, logger)
+	if err != nil {
+		fail("accounts unavailable", err)
+	}
+	return store, accounts
 }
 
 func envOrDefault(key, fallback string) string {

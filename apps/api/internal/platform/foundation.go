@@ -2,7 +2,6 @@ package platform
 
 import (
 	"context"
-	"net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -50,26 +49,6 @@ type CreateProjectInput struct {
 	BudgetUSD      float64 `json:"budgetUsd"`
 }
 
-type Member struct {
-	ID               string     `json:"id"`
-	OrganizationID   string     `json:"organizationId"`
-	Email            string     `json:"email"`
-	DisplayName      string     `json:"displayName"`
-	Status           string     `json:"status"`
-	IdentityProvider string     `json:"identityProvider"`
-	Roles            []string   `json:"roles"`
-	LastActiveAt     *time.Time `json:"lastActiveAt"`
-	CreatedAt        time.Time  `json:"createdAt"`
-}
-
-type InviteMemberInput struct {
-	OrganizationID string `json:"organizationId"`
-	Email          string `json:"email"`
-	DisplayName    string `json:"displayName"`
-	Role           string `json:"role"`
-	InvitedBy      string `json:"invitedBy"`
-}
-
 type Model struct {
 	ID                    string    `json:"id"`
 	Provider              string    `json:"provider"`
@@ -113,8 +92,6 @@ type FoundationRepository interface {
 	CreateWorkspace(context.Context, Workspace) (Workspace, error)
 	ListProjects(context.Context, string, string) ([]Project, error)
 	CreateProject(context.Context, Project) (Project, error)
-	ListMembers(context.Context, string) ([]Member, error)
-	CreateMember(context.Context, Member, string, string) (Member, error)
 	ListModels(context.Context, ModelFilter) ([]Model, error)
 	UpsertModel(context.Context, Model) (Model, error)
 }
@@ -181,36 +158,6 @@ func (s *FoundationService) CreateProject(ctx context.Context, input CreateProje
 		return Project{}, err
 	}
 	return s.repository.CreateProject(ctx, Project{ID: id, OrganizationID: input.OrganizationID, WorkspaceID: input.WorkspaceID, Name: input.Name, Slug: slug, Status: "active", Owner: input.Owner, BudgetUSD: input.BudgetUSD, CreatedAt: s.now().UTC()})
-}
-
-func (s *FoundationService) ListMembers(ctx context.Context, organizationID string) ([]Member, error) {
-	return s.repository.ListMembers(ctx, defaultOrganization(organizationID))
-}
-
-func (s *FoundationService) InviteMember(ctx context.Context, input InviteMemberInput) (Member, error) {
-	input.OrganizationID = defaultOrganization(input.OrganizationID)
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-	if _, err := mail.ParseAddress(input.Email); err != nil {
-		return Member{}, &ValidationError{Code: "member_email_invalid", Message: "A valid member email is required."}
-	}
-	if input.DisplayName == "" {
-		input.DisplayName = strings.Split(input.Email, "@")[0]
-	}
-	if input.Role == "" {
-		input.Role = "viewer"
-	}
-	if !slices.Contains([]string{"owner", "admin", "developer", "analyst", "billing", "viewer"}, input.Role) {
-		return Member{}, &ValidationError{Code: "member_role_invalid", Message: "The selected member role is invalid."}
-	}
-	if input.InvitedBy == "" {
-		input.InvitedBy = "holden@topoai.dev"
-	}
-	id, err := randomIdentifier("member_", 9)
-	if err != nil {
-		return Member{}, err
-	}
-	member := Member{ID: id, OrganizationID: input.OrganizationID, Email: input.Email, DisplayName: input.DisplayName, Status: "invited", IdentityProvider: "local", Roles: []string{input.Role}, CreatedAt: s.now().UTC()}
-	return s.repository.CreateMember(ctx, member, input.Role, input.InvitedBy)
 }
 
 func (s *FoundationService) ListModels(ctx context.Context, filter ModelFilter) ([]Model, error) {

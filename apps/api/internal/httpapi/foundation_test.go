@@ -16,12 +16,8 @@ func TestFoundationHTTPResourceCreation(t *testing.T) {
 	if dataID(t, project) == "" {
 		t.Fatal("project ID was empty")
 	}
-	member := postJSON(t, handler, "/api/v1/members", `{"organizationId":"org_topoai","email":"new.member@example.com","role":"developer"}`)
-	if dataID(t, member) == "" {
-		t.Fatal("member ID was empty")
-	}
 
-	for _, path := range []string{"/api/v1/workspaces?organizationId=org_topoai", "/api/v1/projects?organizationId=org_topoai", "/api/v1/members?organizationId=org_topoai", "/api/v1/models"} {
+	for _, path := range []string{"/api/v1/workspaces?organizationId=org_topoai", "/api/v1/projects?organizationId=org_topoai", "/api/v1/models"} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)

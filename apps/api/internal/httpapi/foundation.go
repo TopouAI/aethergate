@@ -21,8 +21,6 @@ func registerFoundationRoutes(mux *http.ServeMux, repository platform.Repository
 	mux.HandleFunc("POST /api/v1/workspaces", handler.createWorkspace)
 	mux.HandleFunc("GET /api/v1/projects", handler.listProjects)
 	mux.HandleFunc("POST /api/v1/projects", handler.createProject)
-	mux.HandleFunc("GET /api/v1/members", handler.listMembers)
-	mux.HandleFunc("POST /api/v1/members", handler.inviteMember)
 	mux.HandleFunc("GET /api/v1/models", handler.listModels)
 	mux.HandleFunc("POST /api/v1/models", handler.upsertModel)
 }
@@ -68,29 +66,6 @@ func (h *foundationHandler) createProject(w http.ResponseWriter, r *http.Request
 	item, err := h.service.CreateProject(r.Context(), input)
 	if err != nil {
 		writePlatformError(w, err, "project_create_failed", "The project could not be created.")
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{"data": item, "meta": map[string]string{"source": h.source}})
-}
-
-func (h *foundationHandler) listMembers(w http.ResponseWriter, r *http.Request) {
-	items, err := h.service.ListMembers(r.Context(), r.URL.Query().Get("organizationId"))
-	if err != nil {
-		writePlatformError(w, err, "members_unavailable", "Members could not be loaded.")
-		return
-	}
-	writeJSON(w, http.StatusOK, listPayload(items, h.source))
-}
-
-func (h *foundationHandler) inviteMember(w http.ResponseWriter, r *http.Request) {
-	var input platform.InviteMemberInput
-	if err := decodeJSON(r, &input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json", "The request body must be valid JSON.")
-		return
-	}
-	item, err := h.service.InviteMember(r.Context(), input)
-	if err != nil {
-		writePlatformError(w, err, "member_invite_failed", "The member could not be invited.")
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"data": item, "meta": map[string]string{"source": h.source}})

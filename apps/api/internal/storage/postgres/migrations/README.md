@@ -8,4 +8,6 @@ Vault stores masked metadata separately from versioned AES-256-GCM ciphertext, n
 
 API-key plaintext secrets are never stored; only a 32-byte digest is persisted. Provider-health events persist routing eligibility and transition evidence; outbound probes, internal Vault resolution, report generation/delivery, external notification delivery, audit export generation, and privileged partition expiry remain worker-owned.
 
+The identity migration adds accounts, sessions, one-time password links and the append-only sign-in log. It replaces the older `members`, `roles` and `role_bindings` tables, which stay in place unused. Passwords are Argon2id hashes, tokens are stored only as digests, and authenticator secrets are encrypted with `AETHERGATE_AUTH_KEY`.
+
 The down migration is intended for disposable development environments. Production rollback should normally use a forward corrective migration and a database restore plan.

@@ -4,7 +4,13 @@ The AetherGate control-plane API is a Go service with a domain service layer, an
 
 ## Run locally
 
-Memory-backed development mode:
+With a local test database, sample accounts and the Console, from the repository root:
+
+```powershell
+npm run local
+```
+
+Sample data without accounts. Sign-in is off, so the API refuses to listen beyond localhost:
 
 ```powershell
 go run ./apps/api/cmd/server
@@ -14,15 +20,18 @@ PostgreSQL-backed mode:
 
 ```powershell
 $env:AETHERGATE_DATABASE_URL = "postgresql://aethergate_user:password@127.0.0.1:6432/aethergate?sslmode=disable"
+$env:AETHERGATE_AUTH_KEY = "64 hexadecimal characters"
 go run ./apps/api/cmd/migrate
 go run ./apps/api/cmd/server
 ```
 
-The server listens on `:8080` by default. Override it with `AETHERGATE_API_ADDR`.
+The server listens on `127.0.0.1:8080` by default. Override it with `AETHERGATE_API_ADDR`.
 
 | Variable | Purpose |
 | --- | --- |
-| `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `:8080`. |
+| `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `127.0.0.1:8080`. |
+| `AETHERGATE_AUTH_KEY` | Required with a database: 32 random bytes as hexadecimal. Encrypts authenticator secrets, so APIs that share a database need the same key. |
+| `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. Acts as a platform administrator; writes also need `X-AetherGate-Actor`. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit migrate command. |
 | `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes. Never expose it to the Console or commit it. |
@@ -32,6 +41,14 @@ The server listens on `:8080` by default. Override it with `AETHERGATE_API_ADDR`
 pgx is configured without connection-local prepared statement assumptions so the runtime is compatible with PgBouncer transaction pooling.
 
 ## Development endpoints
+
+Accounts, described in [Accounts and permissions](../../docs/architecture/access.md):
+
+- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+- `GET|POST /api/v1/auth/mfa`
+- `POST /api/v1/auth/set-password`, `POST /api/v1/auth/change-password`
+- `GET|POST /api/v1/users`
+- `POST /api/v1/users/{userID}/{disable|enable|role|reset-password|reset-mfa}`
 
 System and observability:
 
@@ -54,7 +71,6 @@ Enterprise control plane:
 - `POST /api/v1/providers/{providerID}/maintenance`
 - `GET|POST /api/v1/workspaces`
 - `GET|POST /api/v1/projects`
-- `GET|POST /api/v1/members`
 - `GET|POST /api/v1/models`
 - `GET|POST /api/v1/providers`
 - `GET|POST /api/v1/routing-policies`
@@ -151,4 +167,4 @@ go vet ./apps/api/...
 
 OpenAPI contracts are under [`packages/contracts/openapi`](../../packages/contracts/openapi/README.md).
 
-Responses marked `development-seed` or `development-memory` are bootstrap data. PostgreSQL storage does not by itself prove production readiness: identity middleware, enforced RBAC, automatic audit emission across every administrative domain, external KMS/key-ring and rewrap operations, live Vault resolution by isolated workers, provider-health, webhook, reports, notifications, audit-export and retention workers, backup/restore evidence, and a real PostgreSQL integration run must also pass.
+Responses marked `development-seed` or `development-memory` are bootstrap data. PostgreSQL storage does not by itself prove production readiness: automatic audit emission across every administrative domain, external KMS/key-ring and rewrap operations, live Vault resolution by isolated workers, provider-health, webhook, reports, notifications, audit-export and retention workers, backup/restore evidence, and a real PostgreSQL integration run must also pass.

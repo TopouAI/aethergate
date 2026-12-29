@@ -1,50 +1,60 @@
 package httpapi
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/topoai/aethergate/internal/ledger"
 )
 
-// Billing is optional. Without a store or an admin token every billing route
-// refuses, because the rest of this API has no login yet and money must not be
-// readable or movable by whoever can reach the port.
-type Billing struct {
-	Store      ledger.Store
-	AdminToken string
-}
-
-const minAdminTokenLength = 24
-
 type billingHandler struct {
 	logger *slog.Logger
-	Billing
+	Store  ledger.Store // nil without PostgreSQL
 }
 
-func registerBillingRoutes(mux *http.ServeMux, logger *slog.Logger, billing Billing) {
-	h := &billingHandler{logger: logger, Billing: billing}
+func registerBillingRoutes(mux *http.ServeMux, logger *slog.Logger, store ledger.Store) {
+	h := &billingHandler{logger: logger, Store: store}
 	mux.HandleFunc("GET /api/v1/billing/accounts", h.guard(func(w http.ResponseWriter, r *http.Request) {
 		data, err := h.Store.Accounts(r.Context())
+		if caller := principalFrom(r.Context()); caller.Role.IsCustomer() {
+			data = slices.DeleteFunc(data, func(a ledger.Account) bool { return a.OrganizationID != caller.OrganizationID })
+		}
 		h.list(w, data, len(data), err)
 	}))
 	mux.HandleFunc("GET /api/v1/billing/entries", h.guard(func(w http.ResponseWriter, r *http.Request) {
 		data, err := h.Store.Entries(r.Context(), r.URL.Query().Get("organizationId"), limitParam(r))
+		if principalFrom(r.Context()).Role.IsCustomer() {
+			for index := range data { // staff names and notes stay internal
+				data[index].CreatedBy, data[index].Note = "", ""
+			}
+		}
 		h.list(w, data, len(data), err)
 	}))
 	mux.HandleFunc("GET /api/v1/billing/requests", h.guard(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		data, err := h.Store.Requests(r.Context(), query.Get("organizationId"), query.Get("status"), limitParam(r))
+		if principalFrom(r.Context()).Role.IsCustomer() {
+			for index := range data {
+				data[index].Reason = ""
+			}
+		}
 		h.list(w, data, len(data), err)
 	}))
 	mux.HandleFunc("GET /api/v1/billing/prices", h.guard(func(w http.ResponseWriter, r *http.Request) {
 		data, err := h.Store.Prices(r.Context())
+		if caller := principalFrom(r.Context()); caller.Role.IsCustomer() {
+			data = slices.DeleteFunc(data, func(p ledger.Price) bool {
+				return p.OrganizationID != nil && *p.OrganizationID != caller.OrganizationID
+			})
+			for index := range data {
+				data[index].CreatedBy = ""
+			}
+		}
 		h.list(w, data, len(data), err)
 	}))
 	mux.HandleFunc("POST /api/v1/billing/entries", h.guard(h.post))
@@ -54,14 +64,8 @@ func registerBillingRoutes(mux *http.ServeMux, logger *slog.Logger, billing Bill
 
 func (h *billingHandler) guard(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if h.Store == nil || len(h.AdminToken) < minAdminTokenLength {
-			writeError(w, http.StatusServiceUnavailable, "billing_not_configured", "Billing needs PostgreSQL and AETHERGATE_ADMIN_TOKEN.")
-			return
-		}
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		given, want := sha256.Sum256([]byte(token)), sha256.Sum256([]byte(h.AdminToken))
-		if !strings.EqualFold(scheme, "bearer") || subtle.ConstantTimeCompare(given[:], want[:]) != 1 {
-			writeError(w, http.StatusUnauthorized, "unauthorized", "A valid billing administrator token is required.")
+		if h.Store == nil {
+			writeError(w, http.StatusServiceUnavailable, "billing_not_configured", "Billing needs PostgreSQL.")
 			return
 		}
 		next(w, r)
@@ -81,13 +85,13 @@ func (h *billingHandler) list(w http.ResponseWriter, data any, count int, err er
 	writeJSON(w, http.StatusOK, map[string]any{"data": data, "meta": map[string]any{"count": count, "source": "ledger"}})
 }
 
-// decode reads the body and the operator name every money change is signed with.
+// decode reads the body and the person every money change is signed with.
 func (h *billingHandler) decode(w http.ResponseWriter, r *http.Request, target any) (string, bool) {
-	actor := strings.TrimSpace(r.Header.Get("X-AetherGate-Actor"))
+	actor := principalFrom(r.Context()).Email
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil || actor == "" || len(actor) > 200 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Send valid JSON and name the operator in X-AetherGate-Actor.")
+	if err := decoder.Decode(target); err != nil || actor == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Send valid JSON.")
 		return "", false
 	}
 	return actor, true

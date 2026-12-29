@@ -68,33 +68,6 @@ func (r *MemoryRepository) CreateProject(_ context.Context, project Project) (Pr
 	return project, nil
 }
 
-func (r *MemoryRepository) ListMembers(_ context.Context, organizationID string) ([]Member, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	items := make([]Member, 0)
-	for _, member := range r.members {
-		if member.OrganizationID == organizationID {
-			items = append(items, member)
-		}
-	}
-	return items, nil
-}
-
-func (r *MemoryRepository) CreateMember(_ context.Context, member Member, _ string, _ string) (Member, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, found := findOrganization(r.organizations, member.OrganizationID); !found {
-		return Member{}, ErrNotFound
-	}
-	if slices.ContainsFunc(r.members, func(existing Member) bool {
-		return existing.OrganizationID == member.OrganizationID && strings.EqualFold(existing.Email, member.Email)
-	}) {
-		return Member{}, ErrConflict
-	}
-	r.members = append([]Member{member}, r.members...)
-	return member, nil
-}
-
 func (r *MemoryRepository) ListModels(_ context.Context, filter ModelFilter) ([]Model, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -161,15 +134,6 @@ func developmentProjects() []Project {
 		{ID: "project_engineering_copilot", OrganizationID: "org_topoai", WorkspaceID: "ws_engineering", Name: "Engineering Copilot", Slug: "engineering-copilot", Status: "active", Owner: "li.ming@topoai.dev", BudgetUSD: 6000, MonthlyCostUSD: 2148.42, Requests: 184230, CreatedAt: time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)},
 		{ID: "project_code_modernization", OrganizationID: "org_topoai", WorkspaceID: "ws_engineering", Name: "Code Modernization", Slug: "code-modernization", Status: "active", Owner: "wang.lei@topoai.dev", BudgetUSD: 3000, MonthlyCostUSD: 631.88, Requests: 67341, CreatedAt: time.Date(2026, 2, 8, 0, 0, 0, 0, time.UTC)},
 		{ID: "project_finance_analyst", OrganizationID: "org_topoai", WorkspaceID: "ws_business", Name: "Finance Analyst", Slug: "finance-analyst", Status: "active", Owner: "finance@topoai.dev", BudgetUSD: 2500, MonthlyCostUSD: 994.16, Requests: 52101, CreatedAt: time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)},
-	}
-}
-
-func developmentMembers() []Member {
-	lastActive := time.Date(2026, 7, 14, 13, 58, 0, 0, time.FixedZone("CST", 8*60*60))
-	return []Member{
-		{ID: "member_holden", OrganizationID: "org_topoai", Email: "holden@topoai.dev", DisplayName: "Holden", Status: "active", IdentityProvider: "oidc", Roles: []string{"owner"}, LastActiveAt: &lastActive, CreatedAt: time.Date(2025, 11, 18, 0, 0, 0, 0, time.UTC)},
-		{ID: "member_liming", OrganizationID: "org_topoai", Email: "li.ming@topoai.dev", DisplayName: "Li Ming", Status: "active", IdentityProvider: "oidc", Roles: []string{"admin"}, LastActiveAt: &lastActive, CreatedAt: time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)},
-		{ID: "member_wanglei", OrganizationID: "org_topoai", Email: "wang.lei@topoai.dev", DisplayName: "Wang Lei", Status: "active", IdentityProvider: "oidc", Roles: []string{"developer"}, LastActiveAt: &lastActive, CreatedAt: time.Date(2026, 2, 8, 0, 0, 0, 0, time.UTC)},
 	}
 }
 
