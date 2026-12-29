@@ -64,6 +64,7 @@
   --ag-halo-1: rgba(168, 85, 247, 0.14);
   --ag-halo-2: rgba(255, 58, 166, 0.07);
   --ag-panel-shadow: rgba(0, 0, 0, 0.28);
+  --ag-sidebar-shadow: rgba(0, 0, 0, 0.4);
 
   --ag-brand-100: #f3e8ff;
   --ag-brand-200: #e2ccff;
@@ -116,6 +117,7 @@
   --ag-halo-1: rgba(168, 85, 247, 0.1);
   --ag-halo-2: rgba(255, 58, 166, 0.05);
   --ag-panel-shadow: rgba(42, 31, 85, 0.07);
+  --ag-sidebar-shadow: rgba(42, 31, 85, 0.08);
 
   --ag-brand-100: #4c1d95;
   --ag-brand-200: #5b21b6;

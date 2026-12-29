@@ -127,7 +127,7 @@ export function AppShell({ children }: AppShellProps) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 border-r border-veil/8 bg-panel/96 shadow-2xl shadow-black/40 backdrop-blur-2xl transition-[width,transform] duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 border-r border-veil/8 bg-panel/96 shadow-2xl shadow-(color:--ag-sidebar-shadow) backdrop-blur-2xl transition-[width,transform] duration-300 ${
           collapsed ? "w-[76px]" : "w-[248px]"
         } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >

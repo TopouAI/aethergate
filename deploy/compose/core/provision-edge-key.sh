@@ -11,12 +11,16 @@ curl --fail --silent --show-error --max-time 10 --output /dev/null "${base}/heal
 
 # Secrets go through stdin so they do not appear in the process list.
 call() {
-  local method="$1" path="$2" body="${3:-}"
+  local method="$1" path="$2" body="${3:-}" data=""
+  # curl's config format needs quotes inside a value to be escaped.
+  if [[ -n "${body}" ]]; then
+    data="data = \"$(sed 's/"/\\"/g' <<< "${body}")\""
+  fi
   curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
     --request "${method}" "${base}${path}" --config - <<CONFIG
 header = "Authorization: Bearer ${LITELLM_MASTER_KEY}"
 header = "Content-Type: application/json"
-${body:+data = "${body//\"/\\\"}"}
+${data}
 CONFIG
 }
 

@@ -54,6 +54,9 @@ jobs:
   stack:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash # stops on a failure inside a pipe too
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -80,7 +83,7 @@ jobs:
         run: |
           set -a; source deploy/compose/core/.env; set +a
           AETHERGATE_TEST_LITELLM_URL=http://127.0.0.1:4000 AETHERGATE_TEST_LITELLM_KEY="$LITELLM_EDGE_KEY" \
-          AETHERGATE_TEST_MOCK_URL=http://127.0.0.1:18000 go test -count=1 -v ./apps/edge/...
+          AETHERGATE_TEST_MOCK_URL=http://127.0.0.1:18000 go test -count=1 -v ./apps/edge/... 2>&1 | tee "$RUNNER_TEMP/tests.txt"
       - name: The edge key can only chat
         run: |
           set -a; source deploy/compose/core/.env; set +a
@@ -90,12 +93,15 @@ jobs:
         run: |
           set -a; source deploy/compose/core/.env; set +a
           AETHERGATE_SMOKE_API_URL=http://127.0.0.1:8080 AETHERGATE_SMOKE_EDGE_URL=http://127.0.0.1:8090 \
-          go test -count=1 -v ./tests/smoke/
+          go test -count=1 -v ./tests/smoke/ 2>&1 | tee "$RUNNER_TEMP/tests.txt"
       - name: Logs
         if: failure()
         working-directory: deploy/compose/core
         # Also shown as annotations, so the cause is visible without opening the log.
         run: |
+          if [[ -f "$RUNNER_TEMP/tests.txt" ]]; then
+            echo "::error title=tests::$(grep -v '^=== ' "$RUNNER_TEMP/tests.txt" | tail -60 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          fi
           docker compose ps -a --format '{{.Service}}: {{.Status}}' | tee ps.txt
           echo "::error title=containers::$(sed ':a;N;$!ba;s/\n/%0A/g' ps.txt)"
           for service in $(docker compose ps -a --services); do
