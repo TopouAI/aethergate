@@ -102,8 +102,9 @@ The first LiteLLM startup may take longer while database tables are created.
 | LiteLLM UI | `127.0.0.1:4000/ui` | Operators, through an SSH tunnel |
 
 People sign in through the Console, which is not part of this stack yet: run
-`npm run build` and `npm run start` beside it, set `AETHERGATE_API_URL` to
-`http://127.0.0.1:8080/api/v1`, and put HTTPS in front of it. Create the first
+`npm ci`, `npm run build` and then, in `apps/console`,
+`npm run start -- -H 127.0.0.1` on the same server, and put HTTPS in front of
+port 3000. Set `AETHERGATE_API_URL` if the API is not on `127.0.0.1:8080`. Create the first
 administrator with:
 
 ```bash
