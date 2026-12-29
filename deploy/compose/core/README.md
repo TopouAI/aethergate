@@ -98,8 +98,19 @@ The first LiteLLM startup may take longer while database tables are created.
 | Service | Default address | Who may use it |
 |---|---|---|
 | Edge | `127.0.0.1:8090` | Customers, through an HTTPS reverse proxy |
-| API | `127.0.0.1:8080` | Operators, through an SSH tunnel. Most routes have no login yet |
+| API | `127.0.0.1:8080` | The Console and scripts on this server |
 | LiteLLM UI | `127.0.0.1:4000/ui` | Operators, through an SSH tunnel |
+
+People sign in through the Console, which is not part of this stack yet: run
+`npm run build` and `npm run start` beside it, set `AETHERGATE_API_URL` to
+`http://127.0.0.1:8080/api/v1`, and put HTTPS in front of it. Create the first
+administrator with:
+
+```bash
+./create-admin.sh name@company.com https://console.example.com
+```
+
+See [Accounts and permissions](../../../docs/architecture/access.md).
 
 Never publish LiteLLM. Calls that skip the edge are not checked or charged.
 See [Edge and ledger](../../../docs/architecture/edge.md) for pricing and top-ups,

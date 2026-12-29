@@ -15,9 +15,20 @@ This is a public, version-controlled document (linked from the root README). Kee
 
 On Windows, a plain `go version` can fail with "not recognized" even when Go is installed, if its `bin` directory was never added to the user or machine `PATH` (common when Go was installed manually rather than through the official installer's default option, or when only an IDE's Go SDK setting points at it). If that happens: add Go's `bin` directory to `PATH`, call the full path to `go.exe` for CLI commands, or rely on your IDE's own Go SDK configuration (see [GoLand](#option-b-goland-run-configuration) below), which doesn't need `PATH` at all.
 
+## Run everything locally
+
+```powershell
+npm install
+npm run local
+```
+
+This needs only Node.js and Go, not Docker. It starts PostgreSQL 17, the API and the Console on this computer, creates a platform administrator, a finance account and two sample customers, and writes their one-time password links to `tmp/local/password-links.txt`. Open `http://localhost:3000`. Press Ctrl+C to stop; the data stays in `tmp/local`, and deleting that folder starts over.
+
+`npm run local -- --db-only` starts a separate, empty database for the Go tests and prints the `AETHERGATE_TEST_DATABASE_URL` to set. Without that variable the database tests are skipped.
+
 ## Daily startup sequence
 
-This is the routine for working against a shared PostgreSQL/LiteLLM stack such as the one described in [`docs/deployment/server-foundation.md`](../deployment/server-foundation.md). If you'd rather run everything on your own machine instead, skip to [Quick start without a database](#quick-start-without-a-database) or [running the infrastructure stack locally](#optional-run-the-infrastructure-stack-locally).
+This is the routine for working against a shared PostgreSQL/LiteLLM stack such as the one described in [`docs/deployment/server-foundation.md`](../deployment/server-foundation.md). If you'd rather run everything on your own machine instead, use [`npm run local`](#run-everything-locally), or skip to [Quick start without a database](#quick-start-without-a-database) or [running the infrastructure stack locally](#optional-run-the-infrastructure-stack-locally).
 
 ### 1. Open the SSH tunnel
 
@@ -60,6 +71,8 @@ You only need to repeat this after a migration is added, not on every startup.
 
 ### 3. Start the Go API
 
+`apps/api/.env` must contain `AETHERGATE_AUTH_KEY`. APIs that share a database need the same key; see [Accounts and permissions](../architecture/access.md).
+
 #### Option A: command line
 
 In its own terminal, from the repository root (after loading `apps/api/.env` the same way as above, without overriding `AETHERGATE_DATABASE_URL`):
@@ -93,7 +106,7 @@ npm install
 npm run dev
 ```
 
-(`npm install` is only needed the first time, or after dependencies change.) Open `http://localhost:3000` — use `localhost`, not `127.0.0.1`: the API's CORS policy currently allows only `http://localhost:3000` as an origin.
+(`npm install` is only needed the first time, or after dependencies change.) Open `http://localhost:3000` — use `localhost`, not `127.0.0.1`: browsers accept the secure session cookie without HTTPS only there.
 
 ### Current state at a glance
 
@@ -118,7 +131,7 @@ npm run dev
 go run ./apps/api/cmd/server
 ```
 
-With no `AETHERGATE_DATABASE_URL` set, the server logs `using development memory repository` and keeps all state in process memory — nothing persists across restarts.
+With no `AETHERGATE_DATABASE_URL` set, the server logs `using development memory repository` and keeps all state in process memory — nothing persists across restarts. Sign-in is off in this mode: every local caller is an administrator of sample data, so the API refuses to listen beyond localhost.
 
 ## API reference: endpoints and environment variables
 
@@ -130,21 +143,23 @@ Core endpoints:
 - `GET /api/v1/requests`
 - `GET /api/v1/requests/{requestID}`
 
-The API also exposes organization, API-key, workspace, project, member, model, provider-health, routing, rate-limit, budget, alert, webhook, report, notification, audit, and Vault endpoints — see [`apps/api/README.md`](../../apps/api/README.md) for the complete list.
+The API also exposes organization, API-key, workspace, project, account, model, provider-health, routing, rate-limit, budget, alert, webhook, report, notification, audit, and Vault endpoints — see [`apps/api/README.md`](../../apps/api/README.md) for the complete list.
 
 | Variable | Purpose |
 | --- | --- |
-| `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `:8080`. |
+| `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `127.0.0.1:8080`. |
+| `AETHERGATE_AUTH_KEY` | Required with a database: 32 random bytes as hexadecimal. Encrypts authenticator secrets. |
+| `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. People sign in instead. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit `migrate` command. |
 | `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes, unique per environment. Never expose it to the Console or commit it. |
 | `LITELLM_BASE_URL` | Internal absolute HTTP(S) URL for LiteLLM, e.g. `http://127.0.0.1:4000` for a tunneled or local stack. |
 | `LITELLM_MASTER_KEY` | Optional server-only bearer credential for LiteLLM health probes. Never expose it through `NEXT_PUBLIC_*`, logs, or Git. |
 
-The Console reads its own API base URL from `apps/console/.env`:
+Browsers call the Console, and the Console server forwards to the API. It reads the API address from `apps/console/.env`:
 
 ```text
-NEXT_PUBLIC_AETHERGATE_API_URL=http://localhost:8080/api/v1
+AETHERGATE_API_URL=http://127.0.0.1:8080/api/v1
 ```
 
 That is also the built-in default, so only create the file if you need to point the Console at a different API instance.

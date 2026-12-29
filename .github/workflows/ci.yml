@@ -99,6 +99,7 @@ jobs:
         run: |
           bash verify.sh
           bash backup.sh
+          bash create-admin.sh ci@example.test https://console.example.test | grep -c '/set-password#'
       - name: Logs
         if: failure()
         working-directory: deploy/compose/core

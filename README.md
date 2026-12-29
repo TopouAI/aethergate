@@ -61,7 +61,16 @@ Prerequisites:
 - Go 1.26.4 or newer
 - Docker with Compose v2 for the infrastructure stack
 
-Install and start the Console:
+Start PostgreSQL, the API and the Console with sample accounts:
+
+```powershell
+npm install
+npm run local
+```
+
+The one-time password links are in `tmp/local/password-links.txt`.
+
+Or start only the Console:
 
 ```powershell
 npm install
@@ -166,6 +175,7 @@ A capability is only considered verified after its domain model, Go API, authori
 - [Product overview](./docs/product/overview.md)
 - [Helicone feature parity](./docs/product/helicone-feature-parity.md)
 - [System architecture](./docs/architecture/system-overview.md)
+- [Accounts and permissions](./docs/architecture/access.md)
 - [Development guide](./docs/development/getting-started.md)
 - [Import the existing deployment stack](./docs/deployment/stack-import.md)
 - [Server foundation deployment](./docs/deployment/server-foundation.md)

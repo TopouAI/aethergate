@@ -15,9 +15,20 @@
 
 在 Windows 上，即便 Go 已经装好，直接执行 `go version` 也可能提示"无法识别"——如果 Go 的 `bin` 目录从未加入用户或系统 `PATH`（比如手动安装而非使用官方安装程序的默认选项，或者只在 IDE 里配置了 Go SDK 路径），就会出现这种情况。遇到这种情况：把 Go 的 `bin` 目录加入 `PATH`，或者每次都用 `go.exe` 的完整路径调用，或者直接依赖你 IDE 自己的 Go SDK 配置（见下文**『方式 B：GoLand Run Configuration』**），这种方式完全不依赖 `PATH`。
 
+## 在本机运行全部服务
+
+```powershell
+npm install
+npm run local
+```
+
+只需要 Node.js 和 Go，不需要 Docker。这条命令会在本机启动 PostgreSQL 17、API 和 Console，创建一个平台管理员、一个财务账号和两家示例客户，并把各账号的一次性设密码链接写到 `tmp/local/password-links.txt`。打开 `http://localhost:3000` 即可。按 Ctrl+C 停止；数据保留在 `tmp/local`，删除这个文件夹就能重新开始。
+
+`npm run local -- --db-only` 会另外启动一个给 Go 测试用的空数据库，并打印需要设置的 `AETHERGATE_TEST_DATABASE_URL`。不设置这个变量时，数据库测试会被跳过。
+
 ## 日常启动流程
 
-如果你要接入的是共享的 PostgreSQL/LiteLLM Stack（比如[服务器基础部署](../deployment/server-foundation.zh-CN.md)中描述的那一套），就按这个流程操作。如果你想完全在自己电脑上运行，可以直接跳到**『不使用数据库的快速启动』**或**『可选本地基础设施 Stack』**。
+如果你要接入的是共享的 PostgreSQL/LiteLLM Stack（比如[服务器基础部署](../deployment/server-foundation.zh-CN.md)中描述的那一套），就按这个流程操作。如果你想完全在自己电脑上运行，可以用上面的 `npm run local`，或者跳到**『不使用数据库的快速启动』**或**『可选本地基础设施 Stack』**。
 
 ### 1. 建立 SSH 隧道
 
@@ -60,6 +71,8 @@ AetherGate database is up to date
 
 ### 3. 启动 Go API
 
+`apps/api/.env` 里必须有 `AETHERGATE_AUTH_KEY`。共用同一个数据库的 API 要用同一个密钥，说明见[账号与权限](../architecture/access.md)。
+
 #### 方式 A：命令行
 
 在单独的终端里，从仓库根目录执行（先按上面的方式加载 `apps/api/.env`，但不要覆盖 `AETHERGATE_DATABASE_URL`）：
@@ -93,7 +106,7 @@ npm install
 npm run dev
 ```
 
-（`npm install` 只在第一次执行，或者依赖变化之后才需要。）打开 `http://localhost:3000`——注意要用 `localhost`，不要用 `127.0.0.1`：API 目前的 CORS 策略只允许 `http://localhost:3000` 这一个来源。
+（`npm install` 只在第一次执行，或者依赖变化之后才需要。）打开 `http://localhost:3000`——注意要用 `localhost`，不要用 `127.0.0.1`：没有 HTTPS 时，浏览器只在 `localhost` 上接受安全的登录 Cookie。
 
 ### 当前运行状态一览
 
@@ -118,7 +131,7 @@ npm run dev
 go run ./apps/api/cmd/server
 ```
 
-不设置 `AETHERGATE_DATABASE_URL` 时，服务器会打印 `using development memory repository`，所有状态都只保存在进程内存里——重启后不会保留。
+不设置 `AETHERGATE_DATABASE_URL` 时，服务器会打印 `using development memory repository`，所有状态都只保存在进程内存里——重启后不会保留。这种模式没有登录，本机的任何调用者都是示例数据的管理员，所以 API 只允许监听本机地址。
 
 ## API 参考：接口与环境变量
 
@@ -130,21 +143,23 @@ go run ./apps/api/cmd/server
 - `GET /api/v1/requests`
 - `GET /api/v1/requests/{requestID}`
 
-API 还提供企业、API Key、工作空间、项目、成员、模型、提供商健康、路由、限流、预算、告警、Webhooks、报表、通知、审计和 Vault 相关接口——完整列表见 [`apps/api/README.md`](../../apps/api/README.md)。
+API 还提供企业、API Key、工作空间、项目、账号、模型、提供商健康、路由、限流、预算、告警、Webhooks、报表、通知、审计和 Vault 相关接口——完整列表见 [`apps/api/README.md`](../../apps/api/README.md)。
 
 | 变量 | 用途 |
 | --- | --- |
-| `AETHERGATE_API_ADDR` | HTTP 监听地址，默认 `:8080`。 |
+| `AETHERGATE_API_ADDR` | HTTP 监听地址，默认 `127.0.0.1:8080`。 |
+| `AETHERGATE_AUTH_KEY` | 使用数据库时必填：32 字节随机值的十六进制形式，用于加密动态验证码密钥。 |
+| `AETHERGATE_ADMIN_TOKEN` | 可选，供脚本使用的 Bearer 令牌。人员应使用账号登录。 |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer 连接串。留空则使用内存开发存储。 |
 | `AETHERGATE_AUTO_MIGRATE` | 只在可控的开发环境中设为 `true`，用于启动时自动迁移。优先使用显式的 `migrate` 命令。 |
 | `AETHERGATE_VAULT_KEK` | 持久化 Vault 写入所需：标准 Base64 编码、恰好 32 字节随机值，每个环境独立生成。不要暴露给 Console，也不要提交到仓库。 |
 | `LITELLM_BASE_URL` | LiteLLM 的内部绝对 HTTP(S) 地址，比如通过隧道或本地 Stack 访问时用 `http://127.0.0.1:4000`。 |
 | `LITELLM_MASTER_KEY` | 可选的服务端专用 Bearer 凭据，用于 LiteLLM 健康探测。不要通过 `NEXT_PUBLIC_*`、日志或 Git 暴露。 |
 
-Console 自己的 API 地址配置在 `apps/console/.env` 中：
+浏览器只访问 Console，再由 Console 服务端转发给 API。API 地址配置在 `apps/console/.env` 中：
 
 ```text
-NEXT_PUBLIC_AETHERGATE_API_URL=http://localhost:8080/api/v1
+AETHERGATE_API_URL=http://127.0.0.1:8080/api/v1
 ```
 
 这也是内置默认值，只有需要让 Console 指向别的 API 实例时才需要创建这个文件。

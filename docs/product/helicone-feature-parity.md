@@ -94,7 +94,7 @@ Re-audit the upstream repository before each major release. Any newly discovered
 | Authentication | Auth pages and Supabase auth | Identity service integration | `Baseline` | Login, logout, recovery, session expiry, MFA hooks, and secure cookie behavior pass. |
 | Organizations | Organization controllers/settings | Organizations | `In progress` | Tenant lifecycle, ownership, domains, region, status, and policy inheritance pass. |
 | Members and invitations | Members/settings pages | Members | `In progress` | Invite, accept, revoke, role changes, expiration, and access review pass. |
-| RBAC | Organization membership and feature access | Policy package in Go API | `In progress` | Every UI and API action enforces explicit resource/action permissions. |
+| RBAC | Organization membership and feature access | Accounts with four roles, checked per route ([details](../architecture/access.md)) | `In progress` | Every UI and API action enforces explicit resource/action permissions. |
 | Workspaces | Organization/project-like grouping plus AetherGate extension | Workspaces | `In progress` | Environment/team partitioning, membership, projects, budgets, and policies pass. |
 | Projects/applications | Request properties plus AetherGate enterprise model | Projects | `In progress` | Ownership, application mapping, budget, keys, policies, and usage attribution pass. |
 | API keys | API-key controllers/settings | API keys | `In progress` | Issue, one-time reveal, hash storage, scope, expiration, rotation, revoke, and audit pass. |

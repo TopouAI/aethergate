@@ -61,7 +61,16 @@ flowchart TD
 - Go 1.26.4+
 - 如需启动基础设施，准备 Docker 与 Compose v2
 
-安装并启动 Console：
+启动 PostgreSQL、API 和 Console，并创建示例账号：
+
+```powershell
+npm install
+npm run local
+```
+
+一次性设密码链接在 `tmp/local/password-links.txt` 里。
+
+或者只启动 Console：
 
 ```powershell
 npm install
@@ -165,6 +174,7 @@ Helicone 是 Apache-2.0 的产品和交互参考，不是 AetherGate 的运行�
 - [产品说明](./docs/product/overview.md)
 - [Helicone 功能迁移矩阵](./docs/product/helicone-feature-parity.md)
 - [系统架构](./docs/architecture/system-overview.md)
+- [账号与权限（英文）](./docs/architecture/access.md)
 - [开发指南](./docs/development/getting-started.md)
 - [迁入现有部署 Stack](./docs/deployment/stack-import.md)
 - [服务器基础部署](./docs/deployment/server-foundation.md)

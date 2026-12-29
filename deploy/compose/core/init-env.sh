@@ -27,6 +27,7 @@ LITELLM_SALT_KEY="sk-salt-$(openssl rand -hex 32)"
 UI_PASSWORD="$(openssl rand -hex 24)"
 LITELLM_EDGE_KEY="sk-edge-$(openssl rand -hex 32)"
 AETHERGATE_ADMIN_TOKEN="$(openssl rand -hex 32)"
+AETHERGATE_AUTH_KEY="$(openssl rand -hex 32)"
 
 cat > .env <<EOF
 TZ=Asia/Shanghai
@@ -76,8 +77,11 @@ LITELLM_EDGE_KEY=${LITELLM_EDGE_KEY}
 EDGE_BIND_IP=127.0.0.1
 EDGE_HOST_PORT=8090
 
-# Required for every billing endpoint of the control-plane API.
+# For scripts on this server. It can do everything, so people never use it.
 AETHERGATE_ADMIN_TOKEN=${AETHERGATE_ADMIN_TOKEN}
+# Encrypts the authenticator secrets of all accounts (openssl rand -hex 32).
+# Back it up: with a new key everybody must set up their authenticator again.
+AETHERGATE_AUTH_KEY=${AETHERGATE_AUTH_KEY}
 API_BIND_IP=127.0.0.1
 API_HOST_PORT=8080
 

@@ -50,8 +50,10 @@ Put it in the contract, or change `DrainTimeout`.
 ## Operating the ledger
 
 Amounts are integers in micros: ¥1 = 1,000,000. Entries and prices cannot be
-updated or deleted; corrections are new entries. All billing routes need
-`AETHERGATE_ADMIN_TOKEN`, and writes also need `X-AetherGate-Actor`.
+updated or deleted; corrections are new entries. Finance and platform
+administrators may write; customers read only their own figures. Scripts send
+`AETHERGATE_ADMIN_TOKEN` as a bearer token and, for writes, `X-AetherGate-Actor`.
+See [Accounts and permissions](./access.md).
 
 | Route under `/api/v1/billing` | Purpose |
 |---|---|

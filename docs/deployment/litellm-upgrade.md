@@ -29,8 +29,8 @@ its old values until you edit it.
 
 1. Run `./backup.sh`.
 2. Copy the new variables from `.env.example`: `LITELLM_IMAGE`, `REDIS_IMAGE`,
-   `LITELLM_EDGE_KEY`, `AETHERGATE_ADMIN_TOKEN` and `SELF_HOSTED_*`. Generate
-   the two secrets with `openssl rand -hex 32`; the edge key must start with `sk-`.
+   `LITELLM_EDGE_KEY`, `AETHERGATE_ADMIN_TOKEN`, `AETHERGATE_AUTH_KEY` and
+   `SELF_HOSTED_*`. Generate the three secrets with `openssl rand -hex 32`; the edge key must start with `sk-`.
 3. Set `LITELLM_BIND_IP=127.0.0.1`. **Anyone calling port 4000 directly loses
    access**, so move them to the edge first.
 4. LiteLLM no longer receives the whole `.env`. If models added in its UI refer

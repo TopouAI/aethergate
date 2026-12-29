@@ -223,10 +223,11 @@ services:
       AETHERGATE_DATABASE_URL: "postgresql://aethergate_user:${AETHERGATE_DB_PASSWORD}@pgbouncer:5432/aethergate"
       AETHERGATE_API_ADDR: ":8080"
       AETHERGATE_ADMIN_TOKEN: ${AETHERGATE_ADMIN_TOKEN:?set AETHERGATE_ADMIN_TOKEN in .env}
+      AETHERGATE_AUTH_KEY: ${AETHERGATE_AUTH_KEY:?set AETHERGATE_AUTH_KEY in .env}
       LITELLM_BASE_URL: http://litellm:4000
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
     ports:
-      # Local only: apart from billing, the API has no login yet.
+      # Local only: people reach the API through the Console, never directly.
       - "${API_BIND_IP:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
     depends_on: &go-depends
       migrate:
