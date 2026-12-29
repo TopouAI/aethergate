@@ -13,6 +13,8 @@ The roadmap is outcome-based. Dates and version numbers will be assigned after t
 - [ ] Establish OpenAPI and event contracts
 - [ ] Add CI for documentation, frontend, Go, and deployment validation
 
+- [x] Edge, ledger and LiteLLM adapter with contract tests
+
 ## Phase 1 — Enterprise control plane
 
 - [ ] Authentication and organization tenancy
@@ -33,7 +35,6 @@ The roadmap is outcome-based. Dates and version numbers will be assigned after t
 
 ## Phase 3 — Metering and billing
 
-- [ ] OpenMeter event integration
 - [ ] Credits, quotas, and entitlements
 - [ ] Contract pricing and budget enforcement
 - [ ] Statements, reconciliation, and billing exports

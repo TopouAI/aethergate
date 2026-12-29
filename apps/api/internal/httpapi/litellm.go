@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/topoai/aethergate/apps/api/internal/integrations/litellm"
+	"github.com/topoai/aethergate/internal/litellm"
 )
 
 type liteLLMHandler struct{ client *litellm.Client }

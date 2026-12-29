@@ -1,0 +1,13 @@
+# Adds the mock model service to deploy/compose/core for CI.
+services:
+  mockllm:
+    build:
+      context: ../../..
+      dockerfile: deploy/docker/go.Dockerfile
+      args:
+        COMMAND: ./tools/mockllm
+    command: ["-addr", ":18000"]
+    ports:
+      - "127.0.0.1:18000:18000"
+    networks:
+      - aethergate

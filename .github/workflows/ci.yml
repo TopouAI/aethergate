@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      AETHERGATE_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres?sslmode=disable
+      AETHERGATE_TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l apps internal tests tools)"
+      - run: go vet ./...
+      - run: go run ./apps/api/cmd/migrate
+      - run: go test -race ./...
+
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  # The whole stack from deploy/compose/core with a mock model service.
+  # This is the gate for every LiteLLM upgrade.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Configure
+        working-directory: deploy/compose/core
+        run: |
+          bash init-env.sh > /dev/null
+          sed -i 's|^SELF_HOSTED_MODEL=.*|SELF_HOSTED_MODEL=hosted_vllm/mock-model|; s|^SELF_HOSTED_API_BASE=.*|SELF_HOSTED_API_BASE=http://mockllm:18000/v1|' .env
+          # The container runs as another user; this is a throwaway test secret.
+          chmod 644 secrets/pgbouncer_users.txt
+          echo "COMPOSE_FILE=compose.yaml:../../../tests/contract/compose.ci.yaml" >> "$GITHUB_ENV"
+      - name: Start
+        working-directory: deploy/compose/core
+        run: |
+          docker compose up -d --build --wait --wait-timeout 600 postgres pgbouncer redis litellm mockllm
+          docker compose up -d --build edge api
+          bash provision-edge-key.sh
+          bash provision-edge-key.sh | grep already
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:8090/readyz && break; sleep 2; done
+      - name: Contract tests through LiteLLM
+        run: |
+          set -a; source deploy/compose/core/.env; set +a
+          AETHERGATE_TEST_LITELLM_URL=http://127.0.0.1:4000 AETHERGATE_TEST_LITELLM_KEY="$LITELLM_EDGE_KEY" \
+          AETHERGATE_TEST_MOCK_URL=http://127.0.0.1:18000 go test -count=1 -v ./apps/edge/...
+      - name: The edge key can only chat
+        run: |
+          set -a; source deploy/compose/core/.env; set +a
+          status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $LITELLM_EDGE_KEY" http://127.0.0.1:4000/key/list)
+          echo "$status"; case "$status" in 401|403) ;; *) exit 1;; esac
+      - name: Smoke test
+        run: |
+          set -a; source deploy/compose/core/.env; set +a
+          AETHERGATE_SMOKE_API_URL=http://127.0.0.1:8080 AETHERGATE_SMOKE_EDGE_URL=http://127.0.0.1:8090 \
+          go test -count=1 -v ./tests/smoke/
+      - name: Logs
+        if: failure()
+        working-directory: deploy/compose/core
+        run: docker compose ps -a; docker compose logs --tail 80

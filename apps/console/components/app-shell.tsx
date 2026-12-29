@@ -16,6 +16,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getNavigationItem, navigationGroups } from "@/lib/navigation";
 
 type AppShellProps = {
@@ -30,21 +31,21 @@ export function AppShell({ children }: AppShellProps) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-3 border-b border-white/8 px-4">
-        <div className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-aether-400 via-aether-500 to-indigo-600 shadow-[0_0_28px_rgba(76,132,255,0.28)]">
+      <div className="flex h-16 items-center gap-3 border-b border-veil/8 px-4">
+        <div className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient shadow-brand">
           <Sparkles size={18} className="text-white" />
-          <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#0b0f17] bg-emerald-400" />
+          <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel bg-emerald-400" />
         </div>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-[0.01em] text-white">AetherGate</p>
+            <p className="truncate text-sm font-semibold tracking-[0.01em] text-heading">AetherGate</p>
             <p className="truncate text-[11px] text-slate-500">Enterprise Console</p>
           </div>
         )}
         <button
           type="button"
           aria-label="关闭移动导航"
-          className="ml-auto rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white lg:hidden"
+          className="ml-auto rounded-lg p-2 text-slate-400 transition hover:bg-veil/5 hover:text-heading lg:hidden"
           onClick={() => setMobileOpen(false)}
         >
           <X size={18} />
@@ -54,9 +55,9 @@ export function AppShell({ children }: AppShellProps) {
       <div className="px-3 pt-3">
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-xl border border-white/8 bg-white/[0.025] px-3 py-2.5 text-left transition hover:border-white/14 hover:bg-white/[0.045]"
+          className="flex w-full items-center gap-3 rounded-xl border border-veil/8 bg-veil/[0.025] px-3 py-2.5 text-left transition hover:border-veil/14 hover:bg-veil/[0.045]"
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-400/12 text-xs font-semibold text-blue-300">T</span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-400/12 text-xs font-semibold text-brand-300">T</span>
           {!collapsed && (
             <>
               <span className="min-w-0 flex-1">
@@ -85,12 +86,12 @@ export function AppShell({ children }: AppShellProps) {
                     onClick={() => setMobileOpen(false)}
                     className={`group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-xs transition ${
                       active
-                        ? "bg-blue-400/10 text-blue-200"
-                        : "text-slate-400 hover:bg-white/[0.035] hover:text-slate-100"
+                        ? "bg-brand-400/10 text-brand-200"
+                        : "text-slate-400 hover:bg-veil/[0.035] hover:text-slate-100"
                     }`}
                   >
-                    {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.7)]" />}
-                    <Icon size={16} strokeWidth={active ? 2.1 : 1.7} className={active ? "text-blue-300" : "text-slate-500 group-hover:text-slate-300"} />
+                    {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-brand-400 shadow-brand" />}
+                    <Icon size={16} strokeWidth={active ? 2.1 : 1.7} className={active ? "text-brand-300" : "text-slate-500 group-hover:text-slate-300"} />
                     {!collapsed && <span className="truncate">{item.name}</span>}
                   </Link>
                 );
@@ -100,9 +101,9 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </nav>
 
-      <div className="border-t border-white/8 p-3">
+      <div className="border-t border-veil/8 p-3">
         <div className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}>
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-700 to-slate-900 text-xs font-semibold text-slate-100 ring-1 ring-white/10">HS</div>
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white ring-1 ring-veil/10">HS</div>
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-slate-200">Holden Sun</p>
@@ -126,7 +127,7 @@ export function AppShell({ children }: AppShellProps) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 border-r border-white/8 bg-[#080c13]/96 shadow-2xl shadow-black/40 backdrop-blur-2xl transition-[width,transform] duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 border-r border-veil/8 bg-panel/96 shadow-2xl shadow-black/40 backdrop-blur-2xl transition-[width,transform] duration-300 ${
           collapsed ? "w-[76px]" : "w-[248px]"
         } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
@@ -134,11 +135,11 @@ export function AppShell({ children }: AppShellProps) {
       </aside>
 
       <div className={`min-h-screen transition-[padding] duration-300 ${collapsed ? "lg:pl-[76px]" : "lg:pl-[248px]"}`}>
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/8 bg-[#05070b]/78 px-4 backdrop-blur-2xl sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-veil/8 bg-page/78 px-4 backdrop-blur-2xl sm:px-6">
           <button
             type="button"
             aria-label="打开导航"
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white lg:hidden"
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-veil/5 hover:text-heading lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             <Menu size={19} />
@@ -146,7 +147,7 @@ export function AppShell({ children }: AppShellProps) {
           <button
             type="button"
             aria-label={collapsed ? "展开导航" : "收起导航"}
-            className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-white lg:block"
+            className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-veil/5 hover:text-heading lg:block"
             onClick={() => setCollapsed((value) => !value)}
           >
             <PanelLeftClose size={18} className={collapsed ? "rotate-180 transition" : "transition"} />
@@ -158,17 +159,18 @@ export function AppShell({ children }: AppShellProps) {
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
-            <Button variant="tertiary" className="hidden h-9 min-w-52 justify-start gap-2 border border-white/8 bg-white/[0.025] px-3 text-xs text-slate-500 xl:flex">
+            <Button variant="tertiary" className="hidden h-9 min-w-52 justify-start gap-2 border border-veil/8 bg-veil/[0.025] px-3 text-xs text-slate-500 xl:flex">
               <Search size={14} />
               Search anything
-              <span className="ml-auto rounded border border-white/10 px-1.5 py-0.5 font-mono text-[9px] text-slate-600">⌘K</span>
+              <span className="ml-auto rounded border border-veil/10 px-1.5 py-0.5 font-mono text-[9px] text-slate-600">⌘K</span>
             </Button>
-            <button type="button" aria-label="帮助" className="rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-slate-200">
+            <ThemeToggle />
+            <button type="button" aria-label="帮助" className="rounded-lg p-2 text-slate-500 transition hover:bg-veil/5 hover:text-slate-200">
               <CircleHelp size={18} />
             </button>
-            <button type="button" aria-label="通知" className="relative rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-slate-200">
+            <button type="button" aria-label="通知" className="relative rounded-lg p-2 text-slate-500 transition hover:bg-veil/5 hover:text-slate-200">
               <Bell size={18} />
-              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blue-400 ring-2 ring-[#080b11]" />
+              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-brand-400 ring-2 ring-page" />
             </button>
           </div>
         </header>

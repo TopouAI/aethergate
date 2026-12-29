@@ -6,7 +6,7 @@
     "apps/console"
   ],
   "scripts": {
-    "dev": "cd apps/console && next dev",
+    "dev": "cd apps/console && next dev -H 127.0.0.1",
     "build": "cd apps/console && next build",
     "lint": "cd apps/console && eslint .",
     "typecheck": "cd apps/console && tsc --noEmit"

@@ -108,7 +108,7 @@ services:
       - aethergate
 
   redis:
-    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    image: ${REDIS_IMAGE:-valkey/valkey:8-alpine}
     container_name: aethergate-redis
     restart: unless-stopped
     env_file:
@@ -117,15 +117,17 @@ services:
       - sh
       - -ec
       - |
-        exec redis-server \
+        exec valkey-server \
           --appendonly yes \
           --appendfsync everysec \
           --requirepass "$${REDIS_PASSWORD}" \
           --maxmemory-policy noeviction
     volumes:
-      - redis_data:/data
+      # A new volume: Valkey cannot read files written by Redis 7.4. Only
+      # caches and rate-limit counters live here, so nothing needs migrating.
+      - valkey_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      test: ["CMD-SHELL", "valkey-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 15
@@ -136,11 +138,14 @@ services:
       - aethergate
 
   litellm:
-    image: ${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:v1.92.0}
+    image: ${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:v1.108.33@sha256:a733a72e11fd4ceafb27c12185723fe4b54c848ff6ba9eac89e3a430db36027a}
     container_name: aethergate-litellm
     restart: unless-stopped
+    # Not .env: this third-party container must not see the ledger's secrets.
+    # Put extra provider keys in litellm.env.
     env_file:
-      - .env
+      - path: litellm.env
+        required: false
     command:
       - "--config=/app/litellm-config.yaml"
       - "--port=4000"
@@ -157,11 +162,14 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SELF_HOSTED_MODEL: ${SELF_HOSTED_MODEL:?set SELF_HOSTED_MODEL in .env}
+      SELF_HOSTED_API_BASE: ${SELF_HOSTED_API_BASE:?set SELF_HOSTED_API_BASE in .env}
+      SELF_HOSTED_API_KEY: ${SELF_HOSTED_API_KEY:-none}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
-      # Public for development, as requested. Restrict TCP/4000 in the cloud
-      # security group to your own public IP. Use Nginx + HTTPS for production.
-      - "${LITELLM_BIND_IP:-0.0.0.0}:${LITELLM_HOST_PORT:-4000}:4000"
+      # Local only, for the admin UI through an SSH tunnel. Never publish it:
+      # customers must go through the edge, which checks keys and balances.
+      - "${LITELLM_BIND_IP:-127.0.0.1}:${LITELLM_HOST_PORT:-4000}:4000"
     volumes:
       - ./litellm-config.yaml:/app/litellm-config.yaml:ro
     depends_on:
@@ -187,11 +195,84 @@ services:
     networks:
       - aethergate
 
+  migrate:
+    build: &go-build
+      context: ../../..
+      dockerfile: deploy/docker/go.Dockerfile
+      args:
+        COMMAND: ./apps/api/cmd/migrate
+    container_name: aethergate-migrate
+    restart: "no"
+    environment:
+      # Migrations need a direct connection, not the transaction pool.
+      AETHERGATE_DATABASE_URL: "postgresql://aethergate_user:${AETHERGATE_DB_PASSWORD}@postgres:5432/aethergate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - aethergate
+
+  api:
+    build:
+      <<: *go-build
+      args:
+        COMMAND: ./apps/api/cmd/server
+    container_name: aethergate-api
+    restart: unless-stopped
+    environment:
+      AETHERGATE_DATABASE_URL: "postgresql://aethergate_user:${AETHERGATE_DB_PASSWORD}@pgbouncer:5432/aethergate"
+      AETHERGATE_API_ADDR: ":8080"
+      AETHERGATE_ADMIN_TOKEN: ${AETHERGATE_ADMIN_TOKEN:?set AETHERGATE_ADMIN_TOKEN in .env}
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    ports:
+      # Local only: apart from billing, the API has no login yet.
+      - "${API_BIND_IP:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
+    depends_on: &go-depends
+      migrate:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - aethergate
+
+  # The only customer-facing service. Put HTTPS in front of it.
+  edge:
+    build:
+      <<: *go-build
+      args:
+        COMMAND: ./apps/edge/cmd/edge
+    container_name: aethergate-edge
+    restart: unless-stopped
+    environment:
+      AETHERGATE_DATABASE_URL: "postgresql://aethergate_user:${AETHERGATE_DB_PASSWORD}@pgbouncer:5432/aethergate"
+      AETHERGATE_EDGE_ADDR: ":8090"
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_EDGE_KEY: ${LITELLM_EDGE_KEY:?set LITELLM_EDGE_KEY in .env}
+    ports:
+      - "${EDGE_BIND_IP:-127.0.0.1}:${EDGE_HOST_PORT:-8090}:8090"
+    depends_on:
+      <<: *go-depends
+      litellm:
+        condition: service_healthy
+    # Running calls hold customer money; give them time to settle.
+    stop_grace_period: 670s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - aethergate
+
 volumes:
   postgres_data:
     name: aethergate_postgres_data
-  redis_data:
-    name: aethergate_redis_data
+  valkey_data:
+    name: aethergate_valkey_data
 
 networks:
   aethergate:

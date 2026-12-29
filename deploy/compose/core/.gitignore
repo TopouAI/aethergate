@@ -6,3 +6,4 @@ backups/*
 !backups/.gitkeep
 *.dump
 *.log
+litellm.env

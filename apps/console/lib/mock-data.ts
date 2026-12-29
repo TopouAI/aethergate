@@ -38,11 +38,11 @@ export const trafficSeries = {
 };
 
 export const modelShare = [
-  { model: "claude-sonnet-4", provider: "Anthropic", share: 38, cost: "$6,998", color: "#70a7ff" },
-  { model: "gpt-5-mini", provider: "OpenAI", share: 27, cost: "$4,973", color: "#5de2a5" },
-  { model: "gemini-2.5-pro", provider: "Google", share: 19, cost: "$3,501", color: "#a78bfa" },
-  { model: "deepseek-v3", provider: "DeepSeek", share: 10, cost: "$1,842", color: "#f5c76a" },
-  { model: "Other models", provider: "7 providers", share: 6, cost: "$1,106", color: "#60708a" },
+  { model: "claude-sonnet-4", provider: "Anthropic", share: 38, cost: "$6,998", color: "var(--chart-primary)" },
+  { model: "gpt-5-mini", provider: "OpenAI", share: 27, cost: "$4,973", color: "var(--chart-2)" },
+  { model: "gemini-2.5-pro", provider: "Google", share: 19, cost: "$3,501", color: "var(--chart-3)" },
+  { model: "deepseek-v3", provider: "DeepSeek", share: 10, cost: "$1,842", color: "var(--chart-4)" },
+  { model: "Other models", provider: "7 providers", share: 6, cost: "$1,106", color: "var(--chart-muted)" },
 ];
 
 export const requests: LlmRequest[] = [

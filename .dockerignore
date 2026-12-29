@@ -1,0 +1,9 @@
+**/.env
+**/*.env
+**/secrets
+**/backups
+**/node_modules
+**/.next
+.git
+.idea
+.claude

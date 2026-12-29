@@ -1,9 +1,23 @@
 # AetherGate LiteLLM configuration
 #
-# Add models through the LiteLLM Admin UI after the stack starts.
-# Models stored in PostgreSQL are enabled by STORE_MODEL_IN_DB=True.
+# LiteLLM only forwards. Customers, balances and prices live in AetherGate, and
+# only the edge may call this service.
+#
+# model_name must equal the model ID in the AetherGate catalog.
+# Do not configure fallbacks from a self-hosted model to an external API: that
+# changes where customer data goes. The edge also disables fallbacks per call.
 
-model_list: []
+model_list:
+  - model_name: self-hosted-model
+    litellm_params:
+      # hosted_vllm/<served model name>, for vLLM and SGLang.
+      model: os.environ/SELF_HOSTED_MODEL
+      api_base: os.environ/SELF_HOSTED_API_BASE
+      api_key: os.environ/SELF_HOSTED_API_KEY
+      # LiteLLM's own cost numbers are never billed. Both are set explicitly
+      # because a single missing one would silently count as zero.
+      input_cost_per_token: 0
+      output_cost_per_token: 0
 
 router_settings:
   routing_strategy: simple-shuffle
@@ -15,6 +29,8 @@ litellm_settings:
   drop_params: true
   request_timeout: 600
   set_verbose: false
+  # Never write prompts or answers to logs or the spend table.
+  turn_off_message_logging: true
   # Do not enable response caching until tenant isolation and cache-key
   # requirements have been designed and tested.
   cache: false
@@ -23,4 +39,5 @@ general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
   store_model_in_db: true
+  store_prompts_in_spend_logs: false
   ui_access_mode: admin_only

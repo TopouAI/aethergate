@@ -1,0 +1,171 @@
+/*
+ * Every colour of the Console is defined here. To rebrand, change this file only.
+ *
+ * Source: topouai.com uses near-black #04030b with pink #ff3aa6, purple #a855f7,
+ * indigo #5468f6 and sky #38bdf8. Purple is the working colour for buttons,
+ * links and selection. The pink-to-indigo gradient is reserved for the logo and
+ * at most one main action per page. Green means success and nothing else.
+ */
+
+@theme inline {
+  --color-page: var(--ag-page);
+  --color-panel: var(--ag-panel);
+  --color-well: var(--ag-well);
+  --color-scrim: var(--ag-scrim);
+  --color-veil: var(--ag-veil);
+  --color-heading: var(--ag-heading);
+
+  --color-brand-100: var(--ag-brand-100);
+  --color-brand-200: var(--ag-brand-200);
+  --color-brand-300: var(--ag-brand-300);
+  --color-brand-400: var(--ag-brand-400);
+  --color-brand-500: var(--ag-brand-500);
+  --color-brand-600: var(--ag-brand-600);
+
+  --color-slate-50: var(--ag-ink-50);
+  --color-slate-100: var(--ag-ink-100);
+  --color-slate-200: var(--ag-ink-200);
+  --color-slate-300: var(--ag-ink-300);
+  --color-slate-400: var(--ag-ink-400);
+  --color-slate-500: var(--ag-ink-500);
+  --color-slate-600: var(--ag-ink-600);
+  --color-slate-700: var(--ag-ink-700);
+
+  --color-emerald-200: var(--ag-success-strong);
+  --color-emerald-300: var(--ag-success-text);
+  --color-emerald-400: var(--ag-success);
+  --color-amber-100: var(--ag-warning-strong);
+  --color-amber-200: var(--ag-warning-strong);
+  --color-amber-300: var(--ag-warning-text);
+  --color-amber-400: var(--ag-warning);
+  --color-rose-100: var(--ag-danger-strong);
+  --color-rose-200: var(--ag-danger-strong);
+  --color-rose-300: var(--ag-danger-text);
+  --color-rose-400: var(--ag-danger);
+  --color-violet-300: var(--ag-info-text);
+  --color-violet-400: var(--ag-info);
+
+  --shadow-brand: 0 6px 24px var(--ag-glow);
+}
+
+:root,
+.dark {
+  color-scheme: dark;
+  --ag-page: #04030b;
+  --ag-panel: #0d0a1a;
+  --ag-panel-end: #080612;
+  --ag-well: #000000;
+  --ag-scrim: #04030b;
+  --ag-veil: #ffffff;
+  --ag-heading: #ffffff;
+  --ag-line: rgba(255, 255, 255, 0.1);
+  --ag-grid: rgba(255, 255, 255, 0.022);
+  --ag-glow: rgba(168, 85, 247, 0.32);
+  --ag-halo-1: rgba(168, 85, 247, 0.14);
+  --ag-halo-2: rgba(255, 58, 166, 0.07);
+  --ag-panel-shadow: rgba(0, 0, 0, 0.28);
+
+  --ag-brand-100: #f3e8ff;
+  --ag-brand-200: #e2ccff;
+  --ag-brand-300: #cfa8ff;
+  --ag-brand-400: #b478fb;
+  --ag-brand-500: #8b3df0;
+  --ag-brand-600: #7430d8;
+
+  --ag-ink-50: #f8f7fc;
+  --ag-ink-100: #efedf7;
+  --ag-ink-200: #dcd9e9;
+  --ag-ink-300: #c2bed4;
+  --ag-ink-400: #a6a2bb;
+  --ag-ink-500: #938fa9;
+  --ag-ink-600: #858199;
+  --ag-ink-700: #6a667e;
+
+  --ag-success: #34d399;
+  --ag-success-text: #6ee7b7;
+  --ag-success-strong: #a7f3d0;
+  --ag-warning: #fbbf24;
+  --ag-warning-text: #fcd34d;
+  --ag-warning-strong: #fde68a;
+  --ag-danger: #fb7185;
+  --ag-danger-text: #fda4af;
+  --ag-danger-strong: #fecdd3;
+  --ag-info: #38bdf8;
+  --ag-info-text: #7dd3fc;
+
+  --chart-primary: #b478fb;
+  --chart-highlight: #f3e8ff;
+  --chart-2: #38bdf8;
+  --chart-3: #ff3aa6;
+  --chart-4: #7c8bff;
+  --chart-muted: #6a667e;
+}
+
+.light {
+  color-scheme: light;
+  --ag-page: #f8f7fc;
+  --ag-panel: #ffffff;
+  --ag-panel-end: #ffffff;
+  --ag-well: #b9aee0;
+  --ag-scrim: #1b1530;
+  --ag-veil: #2a1f55;
+  --ag-heading: #17122b;
+  --ag-line: rgba(42, 31, 85, 0.13);
+  --ag-grid: rgba(42, 31, 85, 0.025);
+  --ag-glow: rgba(139, 61, 240, 0.22);
+  --ag-halo-1: rgba(168, 85, 247, 0.1);
+  --ag-halo-2: rgba(255, 58, 166, 0.05);
+  --ag-panel-shadow: rgba(42, 31, 85, 0.07);
+
+  --ag-brand-100: #4c1d95;
+  --ag-brand-200: #5b21b6;
+  --ag-brand-300: #6d28d9;
+  --ag-brand-400: #7c3aed;
+  --ag-brand-500: #7c3aed;
+  --ag-brand-600: #6d28d9;
+
+  --ag-ink-50: #17122b;
+  --ag-ink-100: #221c39;
+  --ag-ink-200: #332c4d;
+  --ag-ink-300: #453e60;
+  --ag-ink-400: #554e70;
+  --ag-ink-500: #625b7d;
+  --ag-ink-600: #6b6485;
+  --ag-ink-700: #8d87a3;
+
+  --ag-success: #059669;
+  --ag-success-text: #047857;
+  --ag-success-strong: #065f46;
+  --ag-warning: #d97706;
+  --ag-warning-text: #a14a07;
+  --ag-warning-strong: #854009;
+  --ag-danger: #e11d48;
+  --ag-danger-text: #be123c;
+  --ag-danger-strong: #9f1239;
+  --ag-info: #0284c7;
+  --ag-info-text: #0369a1;
+
+  --chart-primary: #7c3aed;
+  --chart-highlight: #4c1d95;
+  --chart-2: #0284c7;
+  --chart-3: #db2777;
+  --chart-4: #4f5fe0;
+  --chart-muted: #8d87a3;
+}
+
+:root,
+.dark,
+.light {
+  --ag-gradient: linear-gradient(100deg, #ff3aa6, #a855f7 46%, #5468f6);
+
+  /* HeroUI reads these names. */
+  --background: var(--ag-page);
+  --foreground: var(--ag-ink-100);
+  --surface: var(--ag-panel);
+  --overlay: var(--ag-panel);
+  --accent: var(--ag-brand-500);
+  --accent-foreground: #ffffff;
+  --muted: var(--ag-ink-500);
+  --border: var(--ag-line);
+  --separator: var(--ag-line);
+}

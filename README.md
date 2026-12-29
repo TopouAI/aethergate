@@ -17,10 +17,10 @@ AetherGate is an enterprise control plane for routing, metering, governing, and 
 - In-memory development storage plus an optional pgx/PostgreSQL repository and explicit reversible migrations.
 - Provider health combines queued active probes, passive telemetry, three-failure debounce, maintenance suppression, transition evidence, and explicit routing eligibility.
 - Automated Go endpoint tests, TypeScript checking, ESLint, and a passing production Console build.
-- A runnable LiteLLM, PostgreSQL, PgBouncer, and Redis development stack under `deploy/compose/core`.
+- A runnable edge, API, LiteLLM, PostgreSQL, PgBouncer, and Valkey stack under `deploy/compose/core`.
 - A complete [Helicone-to-AetherGate feature matrix](./docs/product/helicone-feature-parity.md) with auditable acceptance boundaries.
 
-The implemented Console surfaces call the Go API and fall back to clearly labelled local preview data when it is unavailable. Observability remains development seed data, and PostgreSQL persistence has not been exercised on this workstation. LiteLLM configuration and liveness/readiness diagnostics are implemented without exposing the master key or reading LiteLLM tables, but real streaming traffic, virtual-key enforcement, routing, and usage attribution have not been exercised against a live stack. Active provider checks, report generation, external notification delivery, audit-export object generation, and privileged retention expiry require isolated workers. Vault metadata, AES-256-GCM envelope encryption, version rotation, disable semantics, internal-only resolution, and access evidence are implemented, but external KMS/key-ring rewrapping and live provider/worker resolution are not. Audit append/search/hash verification and policy/export control-plane behavior are implemented, but automatic audit emission from every administrative domain is not. Tenant authentication, enforced HTTP authorization, live worker execution, and live database integration remain foundation work and are not marked complete.
+The implemented Console surfaces call the Go API and fall back to clearly labelled local preview data when it is unavailable. The Billing page reads only the real ledger; the other observability pages remain development seed data. LiteLLM configuration and liveness/readiness diagnostics are implemented without exposing the master key or reading LiteLLM tables, and the edge has been exercised through a real LiteLLM with a mock model service, but not yet with a real inference service. Active provider checks, report generation, external notification delivery, audit-export object generation, and privileged retention expiry require isolated workers. Vault metadata, AES-256-GCM envelope encryption, version rotation, disable semantics, internal-only resolution, and access evidence are implemented, but external KMS/key-ring rewrapping and live provider/worker resolution are not. Audit append/search/hash verification and policy/export control-plane behavior are implemented, but automatic audit emission from every administrative domain is not. Tenant authentication, enforced HTTP authorization, live worker execution, and live database integration remain foundation work and are not marked complete.
 
 ## Why AetherGate
 
@@ -37,7 +37,9 @@ Most API relay systems center on individual accounts, balances, and basic usage 
 
 ```mermaid
 flowchart TD
-    U["Enterprise users and applications"] --> G["LiteLLM gateway"]
+    U["Enterprise users and applications"] --> X["AetherGate Edge\nGo"]
+    X --> G["LiteLLM (private)"]
+    X --> P
     C["AetherGate Console\nNext.js + HeroUI v3"] --> A["AetherGate API\nGo"]
     A --> G
     A --> P[("PostgreSQL")]
@@ -46,12 +48,10 @@ flowchart TD
     G --> E["Usage events"]
     E --> W["AetherGate Worker\nGo"]
     W --> CH[("ClickHouse\nroadmap")]
-    W --> OM["OpenMeter\nroadmap"]
     A --> CH
-    A --> OM
 ```
 
-LiteLLM is the model data plane: routing, provider connections, virtual keys, limits, and failover. AetherGate is the enterprise control plane: tenancy, authorization, governance, observability, reporting, and product workflows. See the [system overview](./docs/architecture/system-overview.md) for service and data ownership.
+The edge is the only customer entry point: it checks keys, holds balances and settles usage (see [Edge and ledger](./docs/architecture/edge.md)). LiteLLM runs privately and only translates protocols and picks nodes. AetherGate is the enterprise control plane: tenancy, authorization, governance, observability, reporting, and product workflows. See the [system overview](./docs/architecture/system-overview.md) for service and data ownership.
 
 ## Quick start
 
@@ -90,8 +90,8 @@ Run the current verification suite:
 npm run typecheck
 npm run lint
 npm run build
-go test ./apps/api/...
-go vet ./apps/api/...
+go test ./...
+go vet ./...
 ```
 
 ## Infrastructure stack
@@ -153,7 +153,7 @@ Each major directory contains a local README describing its responsibility and o
 | Gateway | LiteLLM Proxy |
 | Cache and coordination | Redis |
 | Analytics | ClickHouse, introduced when event volume requires it |
-| Metering and billing | OpenMeter, introduced with the billing domain |
+| Metering and billing | Built-in ledger (`internal/ledger`) |
 
 ## Helicone capability migration
 

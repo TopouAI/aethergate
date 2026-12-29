@@ -1,0 +1,16 @@
+# LiteLLM without a database, forwarding to tools/mockllm, for contract tests.
+model_list:
+  - model_name: self-hosted-model
+    litellm_params:
+      model: os.environ/SELF_HOSTED_MODEL
+      api_base: os.environ/SELF_HOSTED_API_BASE
+      api_key: os.environ/SELF_HOSTED_API_KEY
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
+litellm_settings:
+  drop_params: true
+  turn_off_message_logging: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -4,8 +4,9 @@ This stack prepares the initial infrastructure for AetherGate:
 
 - PostgreSQL 17
 - PgBouncer 1.25
-- Redis 7.4
-- LiteLLM AI Gateway
+- Valkey 8 (Redis protocol)
+- LiteLLM 1.108.33, private, pinned by digest
+- AetherGate Edge (customer entry point), API and database migration
 - Separate `litellm` and `aethergate` databases
 - Secure random credential generation
 - Database backup and verification scripts
@@ -15,15 +16,18 @@ This stack prepares the initial infrastructure for AetherGate:
 ```text
 Public Internet
       |
-      | TCP 4000 (development only)
+      | HTTPS (your reverse proxy)
       v
-LiteLLM
+AetherGate Edge :8090 ---> PgBouncer ---> PostgreSQL (ledger)
+      |
+      v
+LiteLLM (private)
   |                  |
   | direct DB        | Redis
   v                  v
-PostgreSQL         Redis
+PostgreSQL         Valkey
 
-AetherGate API (added later)
+AetherGate API :8080 (local only)
   |
   | runtime queries
   v
@@ -55,7 +59,7 @@ Copy all files from this package into that directory.
 ## 2. Generate credentials
 
 ```bash
-chmod +x init-env.sh backup.sh verify.sh
+chmod +x *.sh
 ./init-env.sh
 ```
 
@@ -69,12 +73,15 @@ secrets/pgbouncer_users.txt
 
 All three files contain secrets and must never be committed to Git.
 
+Then edit `SELF_HOSTED_MODEL` and `SELF_HOSTED_API_BASE` in `.env` to point at
+your vLLM or SGLang service.
+
 ## 3. Validate and start
 
 ```bash
 docker compose config --quiet
-docker compose pull
-docker compose up -d
+docker compose up -d --build
+./provision-edge-key.sh
 ```
 
 Check startup:
@@ -86,37 +93,18 @@ docker compose logs -f litellm
 
 The first LiteLLM startup may take longer while database tables are created.
 
-## 4. Access LiteLLM through the public IP
+## 4. Entry points
 
-The default development binding is:
+| Service | Default address | Who may use it |
+|---|---|---|
+| Edge | `127.0.0.1:8090` | Customers, through an HTTPS reverse proxy |
+| API | `127.0.0.1:8080` | Operators, through an SSH tunnel. Most routes have no login yet |
+| LiteLLM UI | `127.0.0.1:4000/ui` | Operators, through an SSH tunnel |
 
-```text
-0.0.0.0:4000
-```
-
-Open:
-
-```text
-http://YOUR_SERVER_PUBLIC_IP:4000/ui
-```
-
-Read the UI credentials:
-
-```bash
-grep -E 'UI_USERNAME|UI_PASSWORD' .env
-```
-
-Cloud firewall/security group rule for development:
-
-```text
-Protocol: TCP
-Port: 4000
-Source: YOUR_CURRENT_PUBLIC_IP/32
-```
-
-Do not leave TCP/4000 open to `0.0.0.0/0`. It uses unencrypted HTTP. For
-production, place Nginx or another reverse proxy with HTTPS in front of
-LiteLLM and change `LITELLM_BIND_IP` back to `127.0.0.1`.
+Never publish LiteLLM. Calls that skip the edge are not checked or charged.
+See [Edge and ledger](../../../docs/architecture/edge.md) for pricing and top-ups,
+and [Upgrading LiteLLM](../../../docs/deployment/litellm-upgrade.md) when moving
+an existing server from 1.92.0.
 
 ## 5. Database access for local AetherGate development
 
@@ -152,26 +140,6 @@ Never expose PostgreSQL 5433 or PgBouncer 6432 to the whole Internet. If you
 temporarily change `PGBOUNCER_BIND_IP=0.0.0.0`, restrict the cloud security
 group to your own public IP and understand that the connection is not using
 TLS.
-
-## 6. Add the AetherGate API later
-
-When the AetherGate API container joins `aethergate_network`, use the generated:
-
-```text
-aethergate-backend.env
-```
-
-It contains:
-
-```text
-DATABASE_URL  -> PgBouncer runtime connection
-DIRECT_URL    -> direct PostgreSQL migration connection
-LITELLM_BASE_URL
-LITELLM_MASTER_KEY
-```
-
-Do not expose `LITELLM_MASTER_KEY` to the browser. Only the AetherGate backend
-may use it.
 
 ## 7. Verify the installation
 
@@ -257,7 +225,9 @@ docker compose down -v
 This stack uses unique container, network and volume names. Host ports are
 configurable:
 
-- LiteLLM: `4000`
+- Edge: `8090`, local only
+- API: `8080`, local only
+- LiteLLM: `4000`, local only
 - Direct PostgreSQL: `5433`, local only
 - PgBouncer: `6432`, local only
 

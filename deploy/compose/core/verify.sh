@@ -30,4 +30,9 @@ docker exec \
   -c "SELECT current_database(), current_user, now();"
 
 echo
+echo "== Edge, ledger and engine =="
+curl --fail --silent --show-error "http://127.0.0.1:${EDGE_HOST_PORT:-8090}/readyz"
+echo
+
+echo
 echo "All basic checks passed."

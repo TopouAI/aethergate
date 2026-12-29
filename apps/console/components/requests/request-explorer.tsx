@@ -55,16 +55,16 @@ function RequestDetail({ request, onClose }: { request: LlmRequest; onClose: () 
 
   return (
     <aside className="glass-panel sticky top-[76px] flex max-h-[calc(100vh-100px)] min-h-[620px] flex-col overflow-hidden 2xl:min-h-0">
-      <div className="flex items-start justify-between border-b border-white/[0.06] p-4">
+      <div className="flex items-start justify-between border-b border-veil/[0.06] p-4">
         <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2">
             <StatusBadge status={request.status} />
-            {request.cached && <span className="rounded-full bg-blue-400/10 px-2 py-1 text-[10px] font-medium text-blue-300 ring-1 ring-inset ring-blue-400/15">Cached</span>}
+            {request.cached && <span className="rounded-full bg-brand-400/10 px-2 py-1 text-[10px] font-medium text-brand-300 ring-1 ring-inset ring-brand-400/15">Cached</span>}
           </div>
           <p className="truncate font-mono text-xs text-slate-300">{request.id}</p>
           <p className="mt-1 text-[10px] text-slate-600">{formatDate(request.timestamp)}</p>
         </div>
-        <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-white" aria-label="Close request detail">
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 transition hover:bg-veil/5 hover:text-heading" aria-label="Close request detail">
           <X size={15} />
         </button>
       </div>
@@ -79,7 +79,7 @@ function RequestDetail({ request, onClose }: { request: LlmRequest; onClose: () 
             ["Input", `${request.inputTokens.toLocaleString()} tokens`],
             ["Output", `${request.outputTokens.toLocaleString()} tokens`],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-white/[0.055] bg-white/[0.02] p-3">
+            <div key={label} className="rounded-xl border border-veil/[0.055] bg-veil/[0.02] p-3">
               <p className="text-[9px] font-medium tracking-wider text-slate-600 uppercase">{label}</p>
               <p className="mt-1.5 truncate text-[11px] text-slate-300" title={value}>{value}</p>
             </div>
@@ -88,19 +88,19 @@ function RequestDetail({ request, onClose }: { request: LlmRequest; onClose: () 
 
         <section>
           <p className="mb-2 text-[10px] font-medium tracking-wider text-slate-500 uppercase">Prompt</p>
-          <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3 text-xs leading-5 text-slate-300">{request.prompt}</div>
+          <div className="rounded-xl border border-veil/[0.06] bg-well/20 p-3 text-xs leading-5 text-slate-300">{request.prompt}</div>
         </section>
 
         <section>
           <p className="mb-2 text-[10px] font-medium tracking-wider text-slate-500 uppercase">Response</p>
-          <div className={`rounded-xl border p-3 text-xs leading-5 ${request.status === "success" ? "border-white/[0.06] bg-black/20 text-slate-300" : "border-rose-400/15 bg-rose-400/[0.045] text-rose-200"}`}>
+          <div className={`rounded-xl border p-3 text-xs leading-5 ${request.status === "success" ? "border-veil/[0.06] bg-well/20 text-slate-300" : "border-rose-400/15 bg-rose-400/[0.045] text-rose-200"}`}>
             {request.response}
           </div>
         </section>
 
         <section>
           <p className="mb-2 text-[10px] font-medium tracking-wider text-slate-500 uppercase">Context</p>
-          <dl className="space-y-2 rounded-xl border border-white/[0.055] bg-white/[0.015] p-3 text-[11px]">
+          <dl className="space-y-2 rounded-xl border border-veil/[0.055] bg-veil/[0.015] p-3 text-[11px]">
             <div className="flex justify-between gap-4"><dt className="text-slate-600">Project</dt><dd className="truncate text-slate-300">{request.project}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-600">User</dt><dd className="truncate text-slate-300">{request.user}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-600">Cache</dt><dd className="text-slate-300">{request.cached ? "Hit" : "Miss"}</dd></div>
@@ -108,11 +108,11 @@ function RequestDetail({ request, onClose }: { request: LlmRequest; onClose: () 
         </section>
       </div>
 
-      <div className="flex gap-2 border-t border-white/[0.06] p-4">
-        <Button onPress={copyId} variant="tertiary" className="h-9 flex-1 gap-2 border border-white/8 bg-white/[0.025] text-xs text-slate-300">
+      <div className="flex gap-2 border-t border-veil/[0.06] p-4">
+        <Button onPress={copyId} variant="tertiary" className="h-9 flex-1 gap-2 border border-veil/8 bg-veil/[0.025] text-xs text-slate-300">
           {copied ? <CheckCircle2 size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy ID"}
         </Button>
-        <Button className="h-9 flex-1 gap-2 bg-blue-500 text-xs text-white"><Sparkles size={13} /> Open trace</Button>
+        <Button className="h-9 flex-1 gap-2 bg-brand-500 text-xs text-white"><Sparkles size={13} /> Open trace</Button>
       </div>
     </aside>
   );
@@ -170,13 +170,13 @@ export function RequestExplorer() {
     <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5">
       <section className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-blue-300/80 uppercase"><ServerCog size={13} /> Observability</div>
-          <h1 className="text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">Requests</h1>
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-brand-300/80 uppercase"><ServerCog size={13} /> Observability</div>
+          <h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">Requests</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Search and debug model traffic across projects, providers, users, and gateway policies.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="tertiary" className="h-9 gap-2 border border-white/9 bg-white/[0.025] px-3 text-xs text-slate-300"><Download size={14} /> Export</Button>
-          <Button className="h-9 gap-2 bg-blue-500 px-3 text-xs text-white"><Sparkles size={14} /> Saved views</Button>
+          <Button variant="tertiary" className="h-9 gap-2 border border-veil/9 bg-veil/[0.025] px-3 text-xs text-slate-300"><Download size={14} /> Export</Button>
+          <Button className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white"><Sparkles size={14} /> Saved views</Button>
         </div>
       </section>
 
@@ -186,24 +186,24 @@ export function RequestExplorer() {
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search requests</span>
               <Search className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-600" size={14} />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search request ID, model, user, project, or prompt..." className="h-10 w-full rounded-xl border border-white/8 bg-black/20 pr-3 pl-9 text-xs text-slate-200 outline-none transition placeholder:text-slate-650 focus:border-blue-400/40 focus:ring-2 focus:ring-blue-400/10" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search request ID, model, user, project, or prompt..." className="h-10 w-full rounded-xl border border-veil/8 bg-well/20 pr-3 pl-9 text-xs text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-brand-400/40 focus:ring-2 focus:ring-brand-400/10" />
             </label>
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative">
                 <span className="sr-only">Filter by status</span>
-                <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="h-10 appearance-none rounded-xl border border-white/8 bg-[#0a0f18] pr-8 pl-3 text-xs text-slate-300 outline-none focus:border-blue-400/40">
+                <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="h-10 appearance-none rounded-xl border border-veil/8 bg-panel pr-8 pl-3 text-xs text-slate-300 outline-none focus:border-brand-400/40">
                   <option value="all">All statuses</option><option value="success">Success</option><option value="error">Error</option><option value="rate_limited">Rate limited</option>
                 </select>
                 <Filter className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-600" size={12} />
               </label>
               <label className="relative min-w-44 flex-1 sm:flex-none">
                 <span className="sr-only">Filter by project</span>
-                <select value={project} onChange={(event) => setProject(event.target.value)} className="h-10 w-full appearance-none rounded-xl border border-white/8 bg-[#0a0f18] pr-8 pl-3 text-xs text-slate-300 outline-none focus:border-blue-400/40">
+                <select value={project} onChange={(event) => setProject(event.target.value)} className="h-10 w-full appearance-none rounded-xl border border-veil/8 bg-panel pr-8 pl-3 text-xs text-slate-300 outline-none focus:border-brand-400/40">
                   <option value="all">All projects</option>{projects.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
                 <ChevronRight className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rotate-90 text-slate-600" size={12} />
               </label>
-              {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="h-10 px-2 text-[11px] text-slate-500 transition hover:text-white">Clear {activeFilterCount}</button>}
+              {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="h-10 px-2 text-[11px] text-slate-500 transition hover:text-heading">Clear {activeFilterCount}</button>}
             </div>
           </div>
         </Card.Content>
@@ -211,7 +211,7 @@ export function RequestExplorer() {
 
       <section className={`grid min-w-0 gap-4 ${selectedRequest ? "2xl:grid-cols-[minmax(0,1fr)_390px]" : "grid-cols-1"}`}>
         <Card className="glass-panel min-w-0 overflow-hidden px-0 py-0">
-          <Card.Header className="flex-row items-center justify-between border-b border-white/[0.055] p-4">
+          <Card.Header className="flex-row items-center justify-between border-b border-veil/[0.055] p-4">
             <div><Card.Title className="text-sm font-medium text-slate-100">Request stream</Card.Title><Card.Description className="mt-1 text-xs text-slate-600">{filteredRequests.length} results in this development dataset</Card.Description></div>
             <div className="flex items-center gap-1.5 text-[10px] text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-300" /> Live</div>
           </Card.Header>
@@ -220,11 +220,11 @@ export function RequestExplorer() {
               <Table.ScrollContainer>
                 <Table.Content aria-label="LLM request explorer" className="min-w-[1020px]">
                   <Table.Header>
-                    {[["time", "Time"], ["model", "Model / Provider"], ["context", "Project / User"], ["status", "Status"], ["tokens", "Tokens"], ["latency", "Latency"], ["cost", "Cost"], ["open", ""]].map(([id, label]) => <Table.Column key={id} id={id} isRowHeader={id === "time"} className={`bg-white/[0.018] text-[10px] font-medium tracking-wide text-slate-600 uppercase ${["tokens", "latency", "cost"].includes(id) ? "text-right" : ""}`}>{label}</Table.Column>)}
+                    {[["time", "Time"], ["model", "Model / Provider"], ["context", "Project / User"], ["status", "Status"], ["tokens", "Tokens"], ["latency", "Latency"], ["cost", "Cost"], ["open", ""]].map(([id, label]) => <Table.Column key={id} id={id} isRowHeader={id === "time"} className={`bg-veil/[0.018] text-[10px] font-medium tracking-wide text-slate-600 uppercase ${["tokens", "latency", "cost"].includes(id) ? "text-right" : ""}`}>{label}</Table.Column>)}
                   </Table.Header>
                   <Table.Body>
                     {filteredRequests.map((request) => (
-                      <Table.Row key={request.id} id={request.id} onClick={() => setSelectedId(request.id)} className={`cursor-pointer border-t border-white/[0.045] transition hover:bg-white/[0.03] ${selectedId === request.id ? "bg-blue-400/[0.055]" : ""}`}>
+                      <Table.Row key={request.id} id={request.id} onClick={() => setSelectedId(request.id)} className={`cursor-pointer border-t border-veil/[0.045] transition hover:bg-veil/[0.03] ${selectedId === request.id ? "bg-brand-400/[0.055]" : ""}`}>
                         <Table.Cell className="font-mono text-[10px] text-slate-500">{formatDate(request.timestamp)}</Table.Cell>
                         <Table.Cell><p className="text-xs font-medium text-slate-200">{request.model}</p><p className="text-[10px] text-slate-600">{request.provider}</p></Table.Cell>
                         <Table.Cell><p className="max-w-48 truncate text-xs text-slate-300">{request.project}</p><p className="max-w-48 truncate text-[10px] text-slate-600">{request.user}</p></Table.Cell>
@@ -239,9 +239,9 @@ export function RequestExplorer() {
                 </Table.Content>
               </Table.ScrollContainer>
             </Table>
-            {filteredRequests.length === 0 && <div className="flex min-h-64 flex-col items-center justify-center gap-3 border-t border-white/[0.045] text-center"><ShieldAlert className="text-slate-700" size={24} /><div><p className="text-sm text-slate-300">No matching requests</p><p className="mt-1 text-xs text-slate-600">Adjust or clear the current filters.</p></div><Button onPress={clearFilters} variant="tertiary" className="h-8 border border-white/8 bg-white/[0.025] text-xs text-slate-300">Clear filters</Button></div>}
+            {filteredRequests.length === 0 && <div className="flex min-h-64 flex-col items-center justify-center gap-3 border-t border-veil/[0.045] text-center"><ShieldAlert className="text-slate-700" size={24} /><div><p className="text-sm text-slate-300">No matching requests</p><p className="mt-1 text-xs text-slate-600">Adjust or clear the current filters.</p></div><Button onPress={clearFilters} variant="tertiary" className="h-8 border border-veil/8 bg-veil/[0.025] text-xs text-slate-300">Clear filters</Button></div>}
           </Card.Content>
-          <Card.Footer className="flex-row justify-between border-t border-white/[0.055] p-3 text-[10px] text-slate-600"><span>Showing {filteredRequests.length} of {requests.length}</span><span className="flex items-center gap-1"><Clock3 size={11} /> Refreshed just now</span></Card.Footer>
+          <Card.Footer className="flex-row justify-between border-t border-veil/[0.055] p-3 text-[10px] text-slate-600"><span>Showing {filteredRequests.length} of {requests.length}</span><span className="flex items-center gap-1"><Clock3 size={11} /> Refreshed just now</span></Card.Footer>
         </Card>
 
         {selectedRequest && <RequestDetail request={selectedRequest} onClose={() => setSelectedId(null)} />}

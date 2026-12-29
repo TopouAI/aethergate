@@ -6,7 +6,7 @@ import type { NavigationItem } from "@/lib/navigation";
 
 const sourceStyles = {
   Helicone: "bg-violet-400/10 text-violet-300 ring-violet-400/20",
-  AetherGate: "bg-blue-400/10 text-blue-300 ring-blue-400/20",
+  AetherGate: "bg-brand-400/10 text-brand-300 ring-brand-400/20",
   Shared: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20",
 };
 
@@ -21,27 +21,27 @@ export function FeatureWorkspace({ feature }: { feature: NavigationItem }) {
             <span className="flex items-center gap-1.5 text-[10px] text-amber-300"><Construction size={11} /> Migration workspace</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-blue-400/10 p-2.5 text-blue-300 ring-1 ring-inset ring-blue-400/15"><Icon size={20} /></span>
-            <h1 className="text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">{feature.name}</h1>
+            <span className="rounded-xl bg-brand-400/10 p-2.5 text-brand-300 ring-1 ring-inset ring-brand-400/15"><Icon size={20} /></span>
+            <h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">{feature.name}</h1>
           </div>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400">{feature.description}</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/requests"><Button variant="tertiary" className="h-9 gap-2 border border-white/9 bg-white/[0.025] px-3 text-xs text-slate-300">View working module</Button></Link>
-          <Button className="h-9 gap-2 bg-blue-500 px-3 text-xs text-white">Open specification <ArrowRight size={13} /></Button>
+          <Link href="/requests"><Button variant="tertiary" className="h-9 gap-2 border border-veil/9 bg-veil/[0.025] px-3 text-xs text-slate-300">View working module</Button></Link>
+          <Button className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white">Open specification <ArrowRight size={13} /></Button>
         </div>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.6fr)]">
         <Card className="glass-panel px-0 py-0">
-          <Card.Header className="border-b border-white/[0.055] p-5">
-            <Card.Title className="flex items-center gap-2 text-sm font-medium text-slate-100"><Layers3 size={15} className="text-blue-300" /> Migration scope</Card.Title>
+          <Card.Header className="border-b border-veil/[0.055] p-5">
+            <Card.Title className="flex items-center gap-2 text-sm font-medium text-slate-100"><Layers3 size={15} className="text-brand-300" /> Migration scope</Card.Title>
             <Card.Description className="mt-1 text-xs text-slate-500">The route and product contract are registered; service behavior will be delivered against the parity matrix.</Card.Description>
           </Card.Header>
           <Card.Content className="grid gap-3 p-5 sm:grid-cols-2">
             {feature.capabilities.map((capability) => (
-              <div key={capability} className="flex items-start gap-3 rounded-xl border border-white/[0.055] bg-white/[0.018] p-3.5">
-                <span className="mt-0.5 rounded-full bg-blue-400/10 p-1 text-blue-300"><Check size={11} /></span>
+              <div key={capability} className="flex items-start gap-3 rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-3.5">
+                <span className="mt-0.5 rounded-full bg-brand-400/10 p-1 text-brand-300"><Check size={11} /></span>
                 <div><p className="text-xs font-medium text-slate-200">{capability}</p><p className="mt-1 text-[10px] leading-4 text-slate-600">Tracked as an independently testable capability.</p></div>
               </div>
             ))}
@@ -60,9 +60,9 @@ export function FeatureWorkspace({ feature }: { feature: NavigationItem }) {
               </div>
             </Card.Content>
           </Card>
-          <Card className="border border-blue-400/12 bg-blue-400/[0.035] px-0 py-0">
+          <Card className="border border-brand-400/12 bg-brand-400/[0.035] px-0 py-0">
             <Card.Content className="p-5">
-              <FileText size={17} className="text-blue-300" />
+              <FileText size={17} className="text-brand-300" />
               <p className="mt-3 text-xs font-medium text-slate-200">No false-complete states</p>
               <p className="mt-1.5 text-[11px] leading-5 text-slate-500">A module is only marked complete after its API, authorization, persistence, UI states, and automated verification all pass.</p>
             </Card.Content>

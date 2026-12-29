@@ -46,6 +46,10 @@ func NewHandler(logger *slog.Logger) http.Handler {
 }
 
 func NewHandlerWithRepository(logger *slog.Logger, repository platform.Repository, source string) http.Handler {
+	return NewHandlerWithBilling(logger, repository, source, Billing{})
+}
+
+func NewHandlerWithBilling(logger *slog.Logger, repository platform.Repository, source string, billing Billing) http.Handler {
 	s := &server{logger: logger, requests: developmentRequests()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
@@ -67,6 +71,7 @@ func NewHandlerWithRepository(logger *slog.Logger, repository platform.Repositor
 	registerAuditRoutes(mux, repository, source)
 	registerVaultRoutes(mux, repository, source)
 	registerLiteLLMRoutes(mux)
+	registerBillingRoutes(mux, logger, billing)
 	return s.recoverPanic(s.accessLog(s.cors(mux)))
 }
 

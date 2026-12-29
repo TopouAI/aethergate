@@ -25,6 +25,8 @@ REDIS_PASSWORD="$(openssl rand -hex 32)"
 LITELLM_MASTER_KEY="sk-$(openssl rand -hex 32)"
 LITELLM_SALT_KEY="sk-salt-$(openssl rand -hex 32)"
 UI_PASSWORD="$(openssl rand -hex 24)"
+LITELLM_EDGE_KEY="sk-edge-$(openssl rand -hex 32)"
+AETHERGATE_ADMIN_TOKEN="$(openssl rand -hex 32)"
 
 cat > .env <<EOF
 TZ=Asia/Shanghai
@@ -52,13 +54,13 @@ PGBOUNCER_ADMIN_PASSWORD=${PGBOUNCER_ADMIN_PASSWORD}
 PGBOUNCER_BIND_IP=127.0.0.1
 PGBOUNCER_HOST_PORT=6432
 
-REDIS_IMAGE=redis:7.4-alpine
+REDIS_IMAGE=valkey/valkey:8-alpine
 REDIS_PASSWORD=${REDIS_PASSWORD}
 
-LITELLM_IMAGE=ghcr.io/berriai/litellm-non_root:v1.92.0
+LITELLM_IMAGE=ghcr.io/berriai/litellm-non_root:v1.108.33@sha256:a733a72e11fd4ceafb27c12185723fe4b54c848ff6ba9eac89e3a430db36027a
 LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
 LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
-LITELLM_BIND_IP=0.0.0.0
+LITELLM_BIND_IP=127.0.0.1
 LITELLM_HOST_PORT=4000
 LITELLM_NUM_WORKERS=1
 LITELLM_DB_HOST=postgres
@@ -67,6 +69,22 @@ LITELLM_DB_CONNECTION_LIMIT=20
 
 UI_USERNAME=admin
 UI_PASSWORD=${UI_PASSWORD}
+
+# The edge calls LiteLLM with this restricted key, never the master key.
+# Register it once with ./provision-edge-key.sh
+LITELLM_EDGE_KEY=${LITELLM_EDGE_KEY}
+EDGE_BIND_IP=127.0.0.1
+EDGE_HOST_PORT=8090
+
+# Required for every billing endpoint of the control-plane API.
+AETHERGATE_ADMIN_TOKEN=${AETHERGATE_ADMIN_TOKEN}
+API_BIND_IP=127.0.0.1
+API_HOST_PORT=8080
+
+# The first self-hosted model: an OpenAI-compatible vLLM or SGLang service.
+SELF_HOSTED_MODEL=hosted_vllm/CHANGE_ME
+SELF_HOSTED_API_BASE=http://CHANGE_ME:8000/v1
+SELF_HOSTED_API_KEY=none
 EOF
 
 cat > secrets/pgbouncer_users.txt <<EOF
@@ -93,5 +111,6 @@ echo
 echo "LiteLLM UI username: admin"
 echo "LiteLLM UI password: ${UI_PASSWORD}"
 echo
+echo "Next: set SELF_HOSTED_* in .env, start the stack, then run ./provision-edge-key.sh"
 echo "Save the UI password securely."
 echo "Do not change LITELLM_SALT_KEY after provider credentials are stored."

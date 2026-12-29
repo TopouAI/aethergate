@@ -220,7 +220,7 @@ export function AuditPage() {
         icon={ShieldCheck}
         apiState={apiState}
         action={
-          <Button onPress={verifyChain} className="h-9 gap-2 bg-blue-500 px-3 text-xs text-white">
+          <Button onPress={verifyChain} className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white">
             <SearchCheck size={14} /> Verify integrity
           </Button>
         }
@@ -261,8 +261,8 @@ export function AuditPage() {
               onClick={() => setWorkspace(id)}
               className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs transition ${
                 workspace === id
-                  ? "bg-blue-500/15 text-blue-200 ring-1 ring-inset ring-blue-400/20"
-                  : "text-slate-500 hover:bg-white/[0.035] hover:text-slate-200"
+                  ? "bg-brand-500/15 text-brand-200 ring-1 ring-inset ring-brand-400/20"
+                  : "text-slate-500 hover:bg-veil/[0.035] hover:text-slate-200"
               }`}
             >
               <Icon size={13} /> {label}
@@ -301,7 +301,7 @@ export function AuditPage() {
 
           <section className={`grid min-w-0 gap-4 ${selected ? "2xl:grid-cols-[minmax(0,1fr)_420px]" : "grid-cols-1"}`}>
             <Card className="glass-panel min-w-0 overflow-hidden px-0 py-0">
-              <Card.Header className="border-b border-white/[0.055] p-4">
+              <Card.Header className="border-b border-veil/[0.055] p-4">
                 <Card.Title className="text-sm text-slate-100">Immutable event registry</Card.Title>
                 <Card.Description className="mt-1 text-xs text-slate-600">
                   {filtered.length} matching events · newest first · no update or delete operation is exposed
@@ -322,7 +322,7 @@ export function AuditPage() {
                           ["time", "Created"],
                           ["open", ""],
                         ].map(([id, label]) => (
-                          <Table.Column key={id} id={id} isRowHeader={id === "event"} className="bg-white/[0.018] text-[10px] uppercase text-slate-600">
+                          <Table.Column key={id} id={id} isRowHeader={id === "event"} className="bg-veil/[0.018] text-[10px] uppercase text-slate-600">
                             {label}
                           </Table.Column>
                         ))}
@@ -333,8 +333,8 @@ export function AuditPage() {
                             key={item.id}
                             id={item.id}
                             onClick={() => setSelectedId(item.id)}
-                            className={`cursor-pointer border-t border-white/[0.045] hover:bg-white/[0.03] ${
-                              selectedId === item.id ? "bg-blue-400/[0.055]" : ""
+                            className={`cursor-pointer border-t border-veil/[0.045] hover:bg-veil/[0.03] ${
+                              selectedId === item.id ? "bg-brand-400/[0.055]" : ""
                             }`}
                           >
                             <Table.Cell>
@@ -373,7 +373,7 @@ export function AuditPage() {
       {workspace === "retention" && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
           <Card className="glass-panel px-0 py-0">
-            <Card.Header className="border-b border-white/[0.055] p-5">
+            <Card.Header className="border-b border-veil/[0.055] p-5">
               <Card.Title className="text-sm text-slate-100">Tenant retention policy</Card.Title>
               <Card.Description className="mt-1 text-xs text-slate-600">
                 Configure evidence lifetime and legal hold. The immutable event table remains protected from application-level mutation.
@@ -396,21 +396,21 @@ export function AuditPage() {
                   <option value="jsonl">JSON Lines</option>
                 </select>
               </Field>
-              <label className="flex items-center justify-between rounded-xl border border-white/[0.055] bg-white/[0.018] p-4 lg:col-span-2">
+              <label className="flex items-center justify-between rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-4 lg:col-span-2">
                 <span>
                   <span className="block text-xs text-slate-300">Legal hold</span>
                   <span className="mt-1 block text-[10px] leading-5 text-slate-600">
                     Suspend retention expiry for investigations, litigation, or regulatory evidence preservation.
                   </span>
                 </span>
-                <input type="checkbox" checked={legalHold} onChange={(event) => setLegalHold(event.target.checked)} className="h-4 w-4 accent-blue-500" />
+                <input type="checkbox" checked={legalHold} onChange={(event) => setLegalHold(event.target.checked)} className="h-4 w-4 accent-brand-500" />
               </label>
             </Card.Content>
-            <Card.Footer className="flex justify-end border-t border-white/[0.055] p-4">
+            <Card.Footer className="flex justify-end border-t border-veil/[0.055] p-4">
               <Button
                 onPress={saveRetention}
                 isDisabled={Number(retentionDays) < 30 || Number(retentionDays) > 2555}
-                className="h-9 bg-blue-500 px-4 text-xs text-white"
+                className="h-9 bg-brand-500 px-4 text-xs text-white"
               >
                 Save retention policy
               </Button>
@@ -418,7 +418,7 @@ export function AuditPage() {
           </Card>
 
           <Card className="glass-panel px-0 py-0">
-            <Card.Header className="border-b border-white/[0.055] p-5">
+            <Card.Header className="border-b border-veil/[0.055] p-5">
               <Card.Title className="text-sm text-slate-100">Policy evidence</Card.Title>
             </Card.Header>
             <Card.Content className="space-y-4 p-5">
@@ -441,7 +441,7 @@ export function AuditPage() {
                   </div>
                 ))}
               </dl>
-              <p className="rounded-xl border border-blue-400/10 bg-blue-400/[0.025] p-3 text-[10px] leading-5 text-blue-100/60">
+              <p className="rounded-xl border border-brand-400/10 bg-brand-400/[0.025] p-3 text-[10px] leading-5 text-brand-100/60">
                 Physical expiry is intentionally delegated to a privileged partition-retention worker; the application role cannot update or delete audit rows.
               </p>
             </Card.Content>
@@ -451,14 +451,14 @@ export function AuditPage() {
 
       {workspace === "exports" && (
         <Card className="glass-panel overflow-hidden px-0 py-0">
-          <Card.Header className="flex-row items-start justify-between gap-4 border-b border-white/[0.055] p-4">
+          <Card.Header className="flex-row items-start justify-between gap-4 border-b border-veil/[0.055] p-4">
             <div>
               <Card.Title className="text-sm text-slate-100">Export evidence</Card.Title>
               <Card.Description className="mt-1 text-xs text-slate-600">
                 Worker-owned object generation with filters, checksums, result size, and parent-linked retries.
               </Card.Description>
             </div>
-            <Button onPress={() => setExportOpen(true)} className="h-9 gap-2 bg-blue-500 px-3 text-xs text-white">
+            <Button onPress={() => setExportOpen(true)} className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white">
               <Download size={13} /> Queue export
             </Button>
           </Card.Header>
@@ -476,16 +476,16 @@ export function AuditPage() {
                       ["requested", "Requested"],
                       ["retry", ""],
                     ].map(([id, label]) => (
-                      <Table.Column key={id} id={id} isRowHeader={id === "export"} className="bg-white/[0.018] text-[10px] uppercase text-slate-600">{label}</Table.Column>
+                      <Table.Column key={id} id={id} isRowHeader={id === "export"} className="bg-veil/[0.018] text-[10px] uppercase text-slate-600">{label}</Table.Column>
                     ))}
                   </Table.Header>
                   <Table.Body>
                     {exports.map((item) => (
-                      <Table.Row key={item.id} id={item.id} className="border-t border-white/[0.045]">
+                      <Table.Row key={item.id} id={item.id} className="border-t border-veil/[0.045]">
                         <Table.Cell>
                           <p className="text-xs text-slate-200">{item.format.toUpperCase()} export</p>
                           <p className="font-mono text-[9px] text-slate-700">{item.id}</p>
-                          {item.parentId && <p className="font-mono text-[9px] text-blue-300/50">retry of {item.parentId}</p>}
+                          {item.parentId && <p className="font-mono text-[9px] text-brand-300/50">retry of {item.parentId}</p>}
                         </Table.Cell>
                         <Table.Cell className="text-[10px] text-slate-500">
                           <p>{new Date(item.periodStart).toLocaleDateString("zh-CN")}</p>
@@ -511,7 +511,7 @@ export function AuditPage() {
                         </Table.Cell>
                         <Table.Cell>
                           {item.status === "failed" && (
-                            <Button onPress={() => retryExport(item)} variant="tertiary" className="h-8 gap-2 border border-white/8 px-3 text-[10px] text-slate-300">
+                            <Button onPress={() => retryExport(item)} variant="tertiary" className="h-8 gap-2 border border-veil/8 px-3 text-[10px] text-slate-300">
                               <RefreshCcw size={11} /> Retry
                             </Button>
                           )}
@@ -575,12 +575,12 @@ export function AuditPage() {
 function EventDetail({ event }: { event: AuditEvent }) {
   return (
     <aside className="glass-panel sticky top-[76px] max-h-[calc(100vh-100px)] overflow-y-auto">
-      <div className="border-b border-white/[0.06] p-5">
+      <div className="border-b border-veil/[0.06] p-5">
         <div className="flex items-center justify-between">
           <RiskBadge value={event.riskLevel} />
           <OutcomeBadge value={event.outcome} />
         </div>
-        <h2 className="mt-4 text-base font-semibold text-white">{event.action}</h2>
+        <h2 className="mt-4 text-base font-semibold text-heading">{event.action}</h2>
         <p className="mt-2 text-xs leading-5 text-slate-500">{event.reason}</p>
       </div>
       <div className="space-y-5 p-5">
@@ -603,7 +603,7 @@ function EventDetail({ event }: { event: AuditEvent }) {
         <JsonEvidence label="Before state" value={event.beforeState} />
         <JsonEvidence label="After state" value={event.afterState} />
 
-        <div className="rounded-xl border border-white/[0.055] bg-black/20 p-4">
+        <div className="rounded-xl border border-veil/[0.055] bg-well/20 p-4">
           <p className="text-[9px] font-medium tracking-wide text-slate-600 uppercase">Integrity evidence</p>
           <div className="mt-3 space-y-3">
             <HashValue label="Previous" value={event.previousHash || "GENESIS"} />
@@ -621,7 +621,7 @@ function JsonEvidence({ label, value }: { label: string; value: Record<string, u
   return (
     <div>
       <p className="mb-2 text-[9px] font-medium tracking-wide text-slate-600 uppercase">{label}</p>
-      <pre className="max-h-44 overflow-auto rounded-xl border border-white/[0.055] bg-black/25 p-3 font-mono text-[9px] leading-5 text-slate-500">
+      <pre className="max-h-44 overflow-auto rounded-xl border border-veil/[0.055] bg-well/25 p-3 font-mono text-[9px] leading-5 text-slate-500">
         {JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -632,7 +632,7 @@ function HashValue({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-[9px] text-slate-700">{label}</p>
-      <p className="mt-1 break-all font-mono text-[9px] leading-4 text-blue-200/55">{value}</p>
+      <p className="mt-1 break-all font-mono text-[9px] leading-4 text-brand-200/55">{value}</p>
     </div>
   );
 }
@@ -644,7 +644,7 @@ function RiskBadge({ value }: { value: AuditRisk }) {
       : value === "high"
         ? "bg-amber-400/10 text-amber-300 ring-amber-400/20"
         : value === "medium"
-          ? "bg-blue-400/10 text-blue-300 ring-blue-400/20"
+          ? "bg-brand-400/10 text-brand-300 ring-brand-400/20"
           : "bg-slate-400/10 text-slate-400 ring-slate-400/20";
   return <span className={`inline-flex rounded-full px-2 py-1 text-[10px] capitalize ring-1 ring-inset ${style}`}>{value}</span>;
 }
