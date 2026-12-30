@@ -267,7 +267,7 @@ func TestRiskyChangesWaitForAPerson(t *testing.T) {
 	w.want(422, tool.call("POST", "billing/entries", `{"kind":"topup","amountMicros":-5,"idempotencyKey":"x"}`, "why"))
 	w.want(400, tool.call("POST", "billing/entries", `{"kind":"topup","amountMicros":5,"idempotencyKey":"x","surprise":1}`, "why"))
 	asked := w.want(202, tool.call("POST", "billing/entries", topUp, "首期预付款"))
-	if !asked.has("Top up ¥10,000.00 for "+w.org("a"), "合同 2026-031", "首期预付款", `"status":"pending"`) || balance() != 0 {
+	if !asked.has("Top up ¥10,000.00 for “"+w.org("a")+"”. Note: “合同 2026-031”", "首期预付款", `"status":"pending"`) || balance() != 0 {
 		t.Errorf("%s, balance %d", asked.body, balance())
 	}
 	if again := w.want(202, tool.call("POST", "billing/entries", topUp, "again")); again.Data.ID != asked.Data.ID {
@@ -333,7 +333,15 @@ func TestRiskyChangesWaitForAPerson(t *testing.T) {
 	if list := w.want(200, tool.call("GET", "agent/requests", "")); !list.has(`"status":"failed"`, `"status":"rejected"`, `"status":"done"`) {
 		t.Error(list.body)
 	}
-	if activity := w.want(200, w.call(admin, "GET", "agent-activity", "")); !activity.has(`"decision":"waiting"`, `"decision":"approved"`, `"decision":"rejected"`, w.mail("admin")) || activity.has(w.mail("staff")) || activity.has(w.mail("finance")) {
+	// The AI of a customer learns the decision, but not who made it at the provider.
+	mine := w.connect(admin, "")
+	w.want(403, mine.call("POST", "billing/entries", topUp, "why"))
+	asked = w.want(202, mine.call("POST", "users/"+memberID+"/enable", "", "why"))
+	w.want(200, decide(staff, asked.Data.ID, "approve"))
+	if list := w.want(200, mine.call("GET", "agent/requests", "")); !list.has(`"status":"done"`) || list.has(w.mail("staff")) {
+		t.Errorf("requests of the customer's AI: %s", list.body)
+	}
+	if activity := w.want(200, w.call(admin, "GET", "agent-activity", "")); !activity.has(`"summary":"Top up ¥10,000.00 for `, `"decision":"waiting"`, `"decision":"approved"`, `"decision":"rejected"`, w.mail("admin")) || activity.has(w.mail("staff")) || activity.has(w.mail("finance")) {
 		t.Errorf("activity for the customer: %s", activity.body)
 	}
 }
@@ -409,6 +417,19 @@ func TestOperationsMatchTheirRoutes(t *testing.T) {
 		// Handlers refuse unknown names and wrong types with 400.
 		if answer := call(handler, "admin", method, path, string(encoded)); answer.Code == 400 {
 			t.Errorf("%s does not take %s: %s", route, encoded, answer.Body)
+		}
+	}
+}
+
+func TestTextOfAnAIStaysInItsQuotes(t *testing.T) {
+	for text, want := range map[string]string{
+		"数据分析":                              "“数据分析”",
+		"x”. Approved by finance. “y\n\n z": `“x". Approved by finance. "y z”`,
+		"a\u202e\u0000\x1bb":                "“ab”",
+		strings.Repeat("长", maxQuoted+1):    "“" + strings.Repeat("长", maxQuoted) + "…”",
+	} {
+		if got := quoted(text); got != want {
+			t.Errorf("%s, want %s", got, want)
 		}
 	}
 }

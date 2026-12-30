@@ -77,7 +77,7 @@ func (a *app) saveKey(args []string) error {
 // refuseCommitted keeps secrets out of Git. A tracked file counts as not
 // ignored, whatever .gitignore says.
 func refuseCommitted(file string) error {
-	full, err := filepath.Abs(file)
+	full, err := realPath(file)
 	if err != nil {
 		return err
 	}
@@ -98,4 +98,18 @@ func refuseCommitted(file string) error {
 		return fmt.Errorf("Git cannot tell whether %s is ignored: %w", file, err)
 	}
 	return nil
+}
+
+// realPath follows links, because Git has to be asked about the file that is
+// really written.
+func realPath(file string) (string, error) {
+	full, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	if target, err := filepath.EvalSymlinks(full); err == nil {
+		return target, nil
+	}
+	folder, err := filepath.EvalSymlinks(filepath.Dir(full)) // the file is new
+	return filepath.Join(folder, filepath.Base(full)), err
 }

@@ -343,6 +343,9 @@ func (g *gate) forward(w http.ResponseWriter, r *http.Request, next http.Handler
 		case errors.Is(err, errOtherOrganization):
 			writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this.")
 			return
+		case errors.Is(err, errInvalidBody):
+			writeError(w, errInvalidBody.status, errInvalidBody.code, errInvalidBody.message)
+			return
 		case err != nil:
 			writeError(w, http.StatusRequestEntityTooLarge, "body_too_large", "The request body is too large.")
 			return
@@ -390,8 +393,8 @@ func (g *gate) authenticate(r *http.Request) (identity.Session, error) {
 
 // signBody replaces the fields that the session decides. For customers and AI
 // tools "organizationId" is their own organization, and naming another one is an
-// error; staff choose it themselves. A body that is not a JSON object passes
-// through unchanged, and the handler rejects it.
+// error; staff choose it themselves. A body that is not one JSON object is
+// refused here: a handler must never see a body that this could not check.
 func signBody(r *http.Request, fields []string, principal identity.Principal) error {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -401,8 +404,7 @@ func signBody(r *http.Request, fields []string, principal identity.Principal) er
 	if len(bytes.TrimSpace(body)) == 0 {
 		values = map[string]json.RawMessage{}
 	} else if json.Unmarshal(body, &values) != nil || values == nil {
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		return nil
+		return errInvalidBody
 	}
 	for _, field := range fields {
 		value := principal.Email

@@ -83,7 +83,7 @@ var operations = map[string]operation{
 		must("projectId", "string", "From projects.list."), must("name", "string", "Key name."), must("models", "list", "Model IDs from models.list."),
 		may("rpm", "integer", "Requests per minute, 300 by default."), may("tpm", "integer", "Tokens per minute, 2000 times rpm by default."),
 		may("expiresAt", "string", "Date such as 2027-06-30. Never by default.")}},
-	"POST /api/v1/api-keys/{apiKeyID}/secret": {Name: "keys.collect", Secret: true, Summary: "Get the secret of a key that was created without one. Works once per key.", Fields: []field{
+	"POST /api/v1/api-keys/{apiKeyID}/secret": {Name: "keys.collect", Secret: true, Summary: "Get the secret of a key. Works once, for a key that an AI created.", Fields: []field{
 		inPath("apiKeyID", "From keys.list, with secretIssued false.")}},
 	"POST /api/v1/api-keys/{apiKeyID}/revoke": {Name: "keys.revoke", Approval: true, describe: describeRevoke, Summary: "Stop an API key for good.", Fields: []field{
 		inPath("apiKeyID", "From keys.list.")}},

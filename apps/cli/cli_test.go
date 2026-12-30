@@ -227,9 +227,15 @@ func TestSecretsStayOutOfGit(t *testing.T) {
 		asked++
 		fmt.Fprint(w, `{"secret":"s3cret","meta":{"edgeUrl":""}}`)
 	})
-	for _, name := range []string{"tracked.env", "notes.txt", "app/settings.json"} {
-		if text := execute(t, 1, "save-key", "key_1", "--to", filepath.Join(repository, name)); !strings.Contains(text, ".gitignore") {
-			t.Error(text)
+	files := []string{filepath.Join(repository, "tracked.env"), filepath.Join(repository, "notes.txt"), filepath.Join(repository, "app", "settings.json")}
+	// Links do not hide where a file really is. Windows may not allow to make them.
+	folder, linked := filepath.Join(t.TempDir(), "folder"), filepath.Join(repository, "linked.env")
+	if os.Symlink(filepath.Join(repository, "app"), folder) == nil && os.Symlink(files[0], linked) == nil {
+		files = append(files, filepath.Join(folder, "settings.json"), linked)
+	}
+	for _, file := range files {
+		if text := execute(t, 1, "save-key", "key_1", "--to", file); !strings.Contains(text, ".gitignore") {
+			t.Errorf("%s: %s", file, text)
 		}
 	}
 	already := write(t, ".env", []byte("export AETHERGATE_API_KEY = old\n"))

@@ -130,6 +130,9 @@ func readImportFile(name string) (importFile, error) {
 		if file.topUpMicros, err = micros(file.TopUp.Amount.String()); err != nil {
 			problem("topUp: %v", err)
 		}
+		if utf8.RuneCountInString(file.TopUp.Note) > 200 {
+			problem("topUp: keep the note under 200 characters")
+		}
 	}
 	if len(problems) > 0 {
 		return file, fmt.Errorf("%s needs changes:\n%s", name, strings.Join(problems, "\n"))
@@ -263,7 +266,11 @@ func (a *app) importCompany(args []string) error {
 		if err := step.do(); err != nil {
 			return fmt.Errorf("Stopped at: %s\n%w\nThe steps before it are done. Run the import again to continue with the rest.", step.text, err)
 		}
-		a.printf("Done: %s\n", step.text)
+		if step.mark == "?" {
+			a.printf("Asked for: %s\n", step.text)
+		} else {
+			a.printf("Done: %s\n", step.text)
+		}
 	}
 	return a.reportImport()
 }
@@ -417,12 +424,12 @@ func (a *app) reportImport() error {
 		a.printf("Developers call %s/v1 with the key of their project. It works like the OpenAI API.\n", now.me.EdgeURL)
 	}
 	var uncollected, invited []string
-	for _, key := range now.keys {
+	for _, key := range slices.Backward(now.keys) { // the oldest first, as in the file
 		if !key.SecretIssued {
 			uncollected = append(uncollected, fmt.Sprintf("%s (%s)", key.ID, key.Name))
 		}
 	}
-	for _, person := range now.members {
+	for _, person := range slices.Backward(now.members) {
 		if person.NeedsLink {
 			invited = append(invited, person.Email)
 		}

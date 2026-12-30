@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/topoai/aethergate/apps/api/internal/identity"
@@ -26,6 +27,8 @@ import (
 // reasonHeader carries, percent-encoded, why an AI wants something. The person
 // who decides reads it next to what the request really does.
 const reasonHeader = "X-AetherGate-Reason"
+
+const maxQuoted = 200 // characters
 
 // agentHandler connects AI tools and runs what people approve.
 type agentHandler struct {
@@ -263,6 +266,9 @@ func (h *agentHandler) ownRequests(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	for index := range requests {
+		requests[index] = requests[index].SeenBy(agent.Owner())
+	}
 	writeJSON(w, http.StatusOK, listPayload(requests, "postgresql"))
 }
 
@@ -317,12 +323,12 @@ func (h *agentHandler) decide(w http.ResponseWriter, r *http.Request, approve bo
 	event.ResourceID, event.AfterState["ai"] = request.ID, request.AgentName
 	if approve {
 		answer := h.run(ctx, r, session, request)
+		event.AfterState["decision"] = "approved"
+		h.note(ctx, event, answer)
 		if request, err = h.service.FinishRequest(ctx, request.ID, answer.status < 400, answer.decode().Error.Message); err != nil {
 			h.fail(w, err)
 			return
 		}
-		event.AfterState["decision"] = "approved"
-		h.note(ctx, event, answer)
 	} else {
 		event.AfterState["decision"], event.Outcome = "rejected", "denied"
 		h.append(ctx, event)
@@ -367,7 +373,7 @@ func (a *answer) Write(data []byte) (int, error) {
 }
 
 type answerContent struct {
-	Data  struct{ ID, Name, Email string }
+	Data  struct{ ID, Name, Email, Summary string }
 	Error struct{ Message string }
 }
 
@@ -398,7 +404,7 @@ func (h *agentHandler) recorded(operation operation, next http.Handler) http.Han
 			event.Reason += ": " + subject
 		}
 		if result.status == http.StatusAccepted {
-			event.AfterState["decision"] = "waiting"
+			event.Reason, event.AfterState["decision"] = content.Data.Summary, "waiting"
 		}
 		if reason, err := url.PathUnescape(r.Header.Get(reasonHeader)); err == nil && reason != "" {
 			event.AfterState["reason"] = reason
@@ -525,12 +531,23 @@ func describeRevoke(h *agentHandler, r *http.Request, agent identity.Agent) (str
 	return fmt.Sprintf("Revoke the API key %s (%s…) of project %s. Programs that use it stop working at once.", quoted(key.Name), key.Prefix, quoted(key.Project)), nil
 }
 
-// quoted keeps a name, which an AI may have chosen, apart from the sentence.
-func quoted(name string) string {
-	if characters := []rune(name); len(characters) > 80 {
-		name = string(characters[:80]) + "…"
+// quoted keeps text that an AI may have chosen apart from the sentence around
+// it: it can neither close the quotes nor, with invisible characters, change
+// the direction in which the rest is read.
+func quoted(text string) string {
+	text = strings.Map(func(char rune) rune {
+		switch {
+		case char == '“' || char == '”':
+			return '"'
+		case !unicode.IsPrint(char):
+			return -1
+		}
+		return char
+	}, strings.Join(strings.Fields(text), " "))
+	if characters := []rune(text); len(characters) > maxQuoted {
+		text = string(characters[:maxQuoted]) + "…"
 	}
-	return "“" + strings.Join(strings.Fields(name), " ") + "”"
+	return "“" + text + "”"
 }
 
 func (h *agentHandler) member(r *http.Request, agent identity.Agent) (identity.User, error) {
@@ -606,8 +623,8 @@ func describeEntry(h *agentHandler, r *http.Request, agent identity.Agent) (stri
 		return "", err
 	}
 	verb := map[string]string{ledger.KindTopup: "Top up %s for %s.", ledger.KindRefund: "Refund %s to %s.", ledger.KindAdjustment: "Correct the balance by %s for %s."}[input.Kind]
-	if utf8.RuneCountInString(input.Note) > 500 {
-		return "", refusal{http.StatusUnprocessableEntity, "note_too_long", "Keep the note under 500 characters."}
+	if utf8.RuneCountInString(input.Note) > maxQuoted {
+		return "", refusal{http.StatusUnprocessableEntity, "note_too_long", fmt.Sprintf("Keep the note under %d characters.", maxQuoted)}
 	}
 	if verb == "" || input.AmountMicros == 0 || input.AmountMicros < 0 && input.Kind != ledger.KindAdjustment || strings.TrimSpace(input.IdempotencyKey) == "" {
 		return "", refusal{http.StatusUnprocessableEntity, "invalid_entry", "Send kind (topup, refund or adjustment), amountMicros and idempotencyKey. Only an adjustment may be negative."}
@@ -619,9 +636,9 @@ func describeEntry(h *agentHandler, r *http.Request, agent identity.Agent) (stri
 	if slices.ContainsFunc(entries, func(entry ledger.Entry) bool { return entry.IdempotencyKey == input.IdempotencyKey }) {
 		return "", refusal{http.StatusConflict, "already_booked", "An entry with this idempotencyKey is already booked."}
 	}
-	summary := fmt.Sprintf(verb, money(input.AmountMicros, currency), agent.OrganizationName)
-	if note := strings.TrimSpace(input.Note); note != "" {
-		summary += " Note: “" + note + "”"
+	summary := fmt.Sprintf(verb, money(input.AmountMicros, currency), quoted(agent.OrganizationName))
+	if strings.TrimSpace(input.Note) != "" {
+		summary += " Note: " + quoted(input.Note)
 	}
 	return summary, nil
 }
@@ -665,7 +682,7 @@ func describePrice(h *agentHandler, r *http.Request, agent identity.Agent) (stri
 			}
 		}
 	}
-	return fmt.Sprintf("Set the price of %s for %s, per million tokens: %s. Current price: %s.", input.ModelID, agent.OrganizationName,
+	return fmt.Sprintf("Set the price of %s for %s, per million tokens: %s. Current price: %s.", input.ModelID, quoted(agent.OrganizationName),
 		three(*input.InputMicrosPerMillion, *input.CachedInputMicrosPerMillion, *input.OutputMicrosPerMillion), now), nil
 }
 

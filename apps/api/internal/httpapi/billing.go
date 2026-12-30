@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -88,9 +87,8 @@ func (h *billingHandler) list(w http.ResponseWriter, data any, count int, err er
 // decode reads the body and the person every money change is signed with.
 func (h *billingHandler) decode(w http.ResponseWriter, r *http.Request, target any) (string, bool) {
 	actor := principalFrom(r.Context()).Email
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil || actor == "" {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := decodeJSON(r, target); err != nil || actor == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", "Send valid JSON.")
 		return "", false
 	}

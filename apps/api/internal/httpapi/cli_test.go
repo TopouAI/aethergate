@@ -113,7 +113,7 @@ func TestCLIImportsACompany(t *testing.T) {
 		t.Errorf("staff collect keys in the Console:\n%s", done)
 	}
 	again := c.run(0, "import", file)
-	c.contains(again, `= project    "智能客服" exists`, "= top-up     waits for an approval: Top up ¥10,000.00 for "+company)
+	c.contains(again, `= project    "智能客服" exists`, "= top-up     waits for an approval: Top up ¥10,000.00 for “"+company+"”")
 	if strings.Contains(again, "  + ") || strings.Contains(again, "  ? ") {
 		t.Errorf("a second import changes something:\n%s", again)
 	}
