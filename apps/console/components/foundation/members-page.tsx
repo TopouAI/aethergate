@@ -1,9 +1,10 @@
 "use client";
 
 import { Button } from "@heroui/react";
-import { Copy, Plus, ShieldCheck, UserCheck, Users, UserX } from "lucide-react";
+import { Plus, ShieldCheck, UserCheck, Users, UserX } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
+import { PasswordLink } from "@/components/foundation/password-link";
 import { Dialog, Field, inputClass, MetricGrid, PageHeader, SearchBar, selectClass, StateBadge, type APIState } from "@/components/foundation/resource-ui";
 import { changeUser, ControlPlaneError, createUser, listOrganizations, listUsers, resetUserPassword, setUserRole } from "@/lib/control-plane";
 import { useCan, useSession } from "@/lib/session";
@@ -17,17 +18,6 @@ const day = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit"
 
 function message(failure: unknown) {
   return failure instanceof ControlPlaneError ? failure.message : "The server did not answer. Try again.";
-}
-
-function PasswordLink({ email, token, onClose }: { email: string; token: string; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const link = `${window.location.origin}/set-password#${token}`;
-  return (
-    <Dialog title="Password link" description={`Send this link to ${email} yourself. It works once and expires in 72 hours. It is not shown again.`} submitLabel="Done" canSubmit onClose={onClose} onSubmit={(event) => { event.preventDefault(); onClose(); }}>
-      <p className="rounded-xl border border-veil/8 bg-well/20 p-3 font-mono text-xs break-all text-slate-200">{link}</p>
-      <Button variant="tertiary" className="h-9 gap-2 border border-veil/8 text-xs text-slate-300" onPress={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}><Copy size={13} /> {copied ? "Copied" : "Copy link"}</Button>
-    </Dialog>
-  );
 }
 
 export function MembersPage() {

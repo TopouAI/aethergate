@@ -15,6 +15,7 @@ import type { AuditEvent, AuditExport, AuditIntegrityResult, AuditOutcome, Audit
 import type { VaultAccessEvent, VaultScopeType, VaultSecret, VaultSecretKind } from "@/types/vault";
 import type { LiteLLMIntegrationStatus } from "@/types/integration";
 import type { Role, Session, UserAccount } from "@/types/identity";
+import type { AgentActivity, AgentLogin, AgentRequest, AgentTool } from "@/types/agent";
 
 // Same origin: proxy.ts forwards these calls to the API with the session cookie.
 const API_BASE_URL = "/api/v1";
@@ -87,7 +88,41 @@ export async function createAPIKey(input: CreateAPIKeyInput) {
 }
 
 export async function revokeAPIKey(id: string) {
-  return request<DataResponse<APIKeyRecord>>(`/api-keys/${encodeURIComponent(id)}/revoke`, { method: "POST", headers: { "X-AetherGate-Actor": "holden@topoai.dev" } });
+  return request<DataResponse<APIKeyRecord>>(`/api-keys/${encodeURIComponent(id)}/revoke`, { method: "POST" });
+}
+
+/** Works once per key, for keys that an AI created. */
+export async function collectAPIKeySecret(id: string) {
+  return request<DataResponse<APIKeyRecord> & { secret: string; meta: { edgeUrl: string } }>(`/api-keys/${encodeURIComponent(id)}/secret`, { method: "POST" });
+}
+
+export async function lookUpAgent(code: string) {
+  return request<DataResponse<AgentLogin>>("/agents/lookup", { method: "POST", body: JSON.stringify({ code }) });
+}
+
+/** Without an organization the AI may create a new one. */
+export async function connectAgent(input: { code: string; organizationId: string; days: number }) {
+  return request<DataResponse<AgentTool>>("/agents", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function listAgents(signal?: AbortSignal) {
+  return request<ListResponse<AgentTool>>("/agents", { signal });
+}
+
+export async function revokeAgent(id: string) {
+  return request<DataResponse<AgentTool>>(`/agents/${encodeURIComponent(id)}/revoke`, { method: "POST" });
+}
+
+export async function listAgentActivity(signal?: AbortSignal) {
+  return request<ListResponse<AgentActivity>>("/agent-activity", { signal });
+}
+
+export async function listAgentRequests(signal?: AbortSignal) {
+  return request<ListResponse<AgentRequest>>("/agent-requests", { signal });
+}
+
+export async function decideAgentRequest(id: string, decision: "approve" | "reject") {
+  return request<DataResponse<AgentRequest>>(`/agent-requests/${encodeURIComponent(id)}/${decision}`, { method: "POST" });
 }
 
 export async function listWorkspaces(organizationId: string, signal?: AbortSignal) {
