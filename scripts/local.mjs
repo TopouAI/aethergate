@@ -8,7 +8,7 @@
 // LiteLLM and also pretends to be ModelDock.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +21,7 @@ const postgresVersion = "17.12.0-beta.19";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "inherit", cwd: root, ...options });
-  if (result.status !== 0) throw new Error(`${path.basename(command)} ${args[0]} failed`);
+  if (result.status !== 0) throw new Error(`Failed: ${path.basename(command)} ${args.join(" ")}`);
 }
 
 function findGo() {
@@ -41,6 +41,36 @@ function installPostgres() {
     run("npm", ["install", "--no-audit", "--no-fund", `@embedded-postgres/${platform}@${postgresVersion}`], { cwd: path.join(home, "postgres"), shell: windows });
   }
   return (name) => path.join(bin, windows ? `${name}.exe` : name);
+}
+
+// Its own hidden console on Windows: Ctrl+C in this terminal must not reach the
+// database directly, or it dies half-way instead of shutting down.
+const apart = { stdio: "ignore", windowsHide: true };
+
+/** Ends children that outlived a killed database. They keep its port and log file busy. */
+function endOrphans(data, executable) {
+  const pidFile = path.join(data, "postmaster.pid");
+  if (!windows || !existsSync(pidFile)) return;
+  const parent = Number.parseInt(readFileSync(pidFile, "utf8"), 10);
+  if (!(parent > 0)) return;
+  const script = "Get-CimInstance Win32_Process -Filter \"ParentProcessId=$env:PG_PARENT\" | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('\\', '/').Contains($env:PG_EXE) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }";
+  const { stdout } = spawnSync("powershell.exe", ["-NoProfile", "-Command", script], { encoding: "utf8", env: { ...process.env, PG_PARENT: String(parent), PG_EXE: executable.replaceAll("\\", "/") } });
+  if (stdout?.trim()) console.log("Cleaned up after a database that did not shut down properly.");
+}
+
+function startPostgres(postgres, data) {
+  if (spawnSync(postgres("pg_ctl"), ["-D", data, "status"]).status === 0) return;
+  endOrphans(data, postgres("postgres"));
+  const log = `${data}.log`;
+  try {
+    rmSync(log, { force: true });
+  } catch {
+    throw new Error(`${log} is in use by another program. Close it, or restart the computer, and try again.`);
+  }
+  const { status } = spawnSync(postgres("pg_ctl"), ["-D", data, "-w", "-l", log, "-o", `-p ${ports.database} -h 127.0.0.1`, "start"], apart);
+  if (status === 0) return;
+  const reason = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").slice(-15).join("\n") : "It wrote no log.";
+  throw new Error(`PostgreSQL did not start on port ${ports.database}. The end of ${log}:\n\n${reason}`);
 }
 
 function loadSecrets() {
@@ -70,6 +100,7 @@ function stop(code = 0) {
 }
 process.on("SIGINT", () => stop());
 process.on("SIGTERM", () => stop());
+process.on("SIGHUP", () => stop()); // the terminal window was closed
 
 async function waitFor(url) {
   for (let attempt = 0; attempt < 120; attempt++) {
@@ -119,10 +150,8 @@ try {
     writeFileSync(passwordFile, secrets.database, { mode: 0o600 });
     run(postgres("initdb"), ["-D", data, "-U", "postgres", "-E", "UTF8", "--locale=C", "--auth=scram-sha-256", `--pwfile=${passwordFile}`], { stdio: ["ignore", "ignore", "inherit"] });
   }
-  if (spawnSync(postgres("pg_ctl"), ["-D", data, "status"]).status !== 0) {
-    run(postgres("pg_ctl"), ["-D", data, "-w", "-l", `${data}.log`, "-o", `-p ${ports.database} -h 127.0.0.1`, "start"], { stdio: "ignore" });
-  }
-  stopDatabase = () => spawnSync(postgres("pg_ctl"), ["-D", data, "-m", "fast", "stop"]);
+  startPostgres(postgres, data);
+  stopDatabase = () => spawnSync(postgres("pg_ctl"), ["-D", data, "-m", "fast", "stop"], apart);
   const databaseURL = `postgres://postgres:${secrets.database}@127.0.0.1:${ports.database}/postgres?sslmode=disable`;
   const env = { ...process.env, AETHERGATE_DATABASE_URL: databaseURL, AETHERGATE_ADMIN_TOKEN: secrets.serviceToken, AETHERGATE_AUTH_KEY: secrets.authKey, AETHERGATE_API_ADDR: `127.0.0.1:${ports.api}`,
     AETHERGATE_VAULT_KEK: secrets.vaultKey, AETHERGATE_EDGE_ADDR: `127.0.0.1:${ports.edge}`, LITELLM_BASE_URL: `http://127.0.0.1:${ports.mock}`, LITELLM_MASTER_KEY: "local", LITELLM_EDGE_KEY: "local" };
