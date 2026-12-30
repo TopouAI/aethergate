@@ -44,16 +44,21 @@ export type NavigationItem = {
   capabilities: string[];
   /** Pages without one are for platform administrators. */
   permission?: Permission;
+  /** Listed in the "More" panel at the bottom instead of its group. */
+  more?: true;
 };
 
 export type NavigationGroup = {
   name: string;
+  /** Stands for the whole group when the sidebar is narrow. */
+  icon: LucideIcon;
   items: NavigationItem[];
 };
 
 export const navigationGroups: NavigationGroup[] = [
   {
     name: "Observe",
+    icon: Activity,
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, description: "Unified traffic, cost, latency, quality, and provider health overview.", source: "Shared", capabilities: ["Time ranges", "Cost and token KPIs", "Model mix", "Project activity", "Data export"] },
       { name: "Requests", href: "/requests", icon: Activity, description: "Inspect, filter, compare, and debug every model request and response.", source: "Helicone", capabilities: ["Advanced filters", "Request detail", "Prompt and response rendering", "Scores", "Properties", "Export"] },
@@ -67,6 +72,7 @@ export const navigationGroups: NavigationGroup[] = [
   },
   {
     name: "Improve",
+    icon: FlaskConical,
     items: [
       { name: "Prompts", href: "/prompts", icon: ScrollText, description: "Version, test, deploy, and audit prompt templates.", source: "Helicone", capabilities: ["Prompt versions", "Variables", "Tools", "Tags", "Production deployment", "Run history"] },
       { name: "Datasets", href: "/datasets", icon: Database, description: "Curate production requests and examples into reusable datasets.", source: "Helicone", capabilities: ["Request import", "Manual rows", "Versioned datasets", "CSV import/export", "Experiment linkage"] },
@@ -78,6 +84,7 @@ export const navigationGroups: NavigationGroup[] = [
   },
   {
     name: "Operate",
+    icon: Network,
     items: [
       { name: "Models", href: "/models", icon: Blocks, description: "Manage the enterprise model catalog, aliases, pricing, and permissions.", source: "Shared", capabilities: ["Model registry", "Aliases", "Pricing", "Capabilities", "Access policy"] },
       { name: "Providers", href: "/providers", icon: Network, description: "Configure upstream credentials, deployments, routing, and health.", source: "Shared", capabilities: ["Provider vault", "Deployment pools", "Fallbacks", "Health status", "Cost overrides"] },
@@ -90,6 +97,7 @@ export const navigationGroups: NavigationGroup[] = [
   },
   {
     name: "Enterprise",
+    icon: Building2,
     items: [
       { name: "Organizations", href: "/organizations", permission: "organizations.read", icon: Building2, description: "Manage customer organizations, tenancy, lifecycle, and policy inheritance.", source: "AetherGate", capabilities: ["Tenant lifecycle", "Domains", "Status", "Data region", "Policy inheritance"] },
       { name: "Workspaces", href: "/workspaces", icon: Box, description: "Partition teams, environments, and AI programs inside an organization.", source: "AetherGate", capabilities: ["Environment scopes", "Members", "Projects", "Budgets", "Model policy"] },
@@ -100,9 +108,9 @@ export const navigationGroups: NavigationGroup[] = [
       { name: "Billing", href: "/billing", permission: "usage.read", icon: CircleDollarSign, description: "Manage credits, contract pricing, statements, and reconciliation.", source: "Shared", capabilities: ["Credits", "Contracts", "Price books", "Statements", "Reconciliation"] },
       { name: "Vault", href: "/vault", icon: LockKeyhole, description: "Protect provider credentials and sensitive gateway configuration.", source: "Helicone", capabilities: ["Provider keys", "Encryption", "Rotation", "Access audit", "Secret references"] },
       { name: "Audit", href: "/audit", icon: ShieldCheck, description: "Review immutable administrative and security events.", source: "AetherGate", capabilities: ["Actor history", "Resource history", "Export", "Retention", "Integrity evidence"] },
-      { name: "Settings", href: "/settings", icon: Settings2, description: "Configure organization defaults, SSO, connections, and integrations.", source: "Shared", capabilities: ["Organization", "SSO", "Connections", "Notifications", "Data retention"] },
-      { name: "Notifications", href: "/notifications", icon: BellRing, description: "Central inbox for alerts, reports, access changes, and platform notices.", source: "AetherGate", capabilities: ["Inbox", "Preferences", "Escalations", "Read state", "Delivery channels"] },
-      { name: "Developer", href: "/developer", icon: BookOpenText, description: "API documentation, SDKs, MCP, examples, and integration diagnostics.", source: "Shared", capabilities: ["OpenAPI", "SDKs", "MCP", "Examples", "API diagnostics"] },
+      { name: "Settings", href: "/settings", more: true, icon: Settings2, description: "Configure organization defaults, SSO, connections, and integrations.", source: "Shared", capabilities: ["Organization", "SSO", "Connections", "Notifications", "Data retention"] },
+      { name: "Notifications", href: "/notifications", more: true, icon: BellRing, description: "Central inbox for alerts, reports, access changes, and platform notices.", source: "AetherGate", capabilities: ["Inbox", "Preferences", "Escalations", "Read state", "Delivery channels"] },
+      { name: "Developer", href: "/developer", more: true, icon: BookOpenText, description: "API documentation, SDKs, MCP, examples, and integration diagnostics.", source: "Shared", capabilities: ["OpenAPI", "SDKs", "MCP", "Examples", "API diagnostics"] },
     ],
   },
 ];

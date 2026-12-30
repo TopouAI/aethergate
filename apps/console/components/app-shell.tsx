@@ -3,6 +3,7 @@
 import { Button } from "@heroui/react";
 import {
   Bell,
+  ChevronDown,
   CircleHelp,
   Menu,
   PanelLeftClose,
@@ -16,13 +17,16 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
 import { AccountMenu } from "@/components/account/account-menu";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { getNavigationItem, mayOpen, navigationGroups } from "@/lib/navigation";
+import { getNavigationItem, mayOpen, navigationGroups, navigationItems, type NavigationItem } from "@/lib/navigation";
 import { useSession } from "@/lib/session";
 
 type AppShellProps = {
   children: ReactNode;
 };
+
+function isActive(item: NavigationItem, pathname: string) {
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
@@ -31,8 +35,19 @@ export function AppShell({ children }: AppShellProps) {
   const { user, permissions } = useSession();
   const current = useMemo(() => getNavigationItem(pathname), [pathname]);
   const groups = useMemo(() => navigationGroups
-    .map((group) => ({ ...group, items: group.items.filter((item) => mayOpen(item, permissions)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.more && mayOpen(item, permissions)) }))
     .filter((group) => group.items.length > 0), [permissions]);
+  const moreItems = useMemo(() => navigationItems.filter((item) => item.more && mayOpen(item, permissions)), [permissions]);
+
+  // One group is open at a time, starting with the one that holds this page.
+  const currentGroup = groups.find((group) => group.items.some((item) => isActive(item, pathname)))?.name;
+  const [openGroup, setOpenGroup] = useState<string | undefined>(currentGroup ?? groups[0]?.name);
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    if (currentGroup) setOpenGroup(currentGroup);
+  }
+  const foldable = groups.length > 1;
   const tenant = user.organizationName ?? "TopoAI";
 
   const sidebar = (
@@ -71,38 +86,56 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="主导航">
-        <div className="flex flex-col gap-5">
-          {groups.map((group) => (
-            <div key={group.name} className="flex flex-col gap-1">
-              {!collapsed && <p className="px-2 pb-1 text-[10px] font-semibold tracking-[0.16em] text-slate-600 uppercase">{group.name}</p>}
-              {group.items.map((item) => {
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={collapsed ? item.name : undefined}
-                    onClick={() => setMobileOpen(false)}
-                    className={`group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-xs transition ${
-                      active
-                        ? "bg-brand-400/10 text-brand-200"
-                        : "text-slate-400 hover:bg-veil/[0.035] hover:text-slate-100"
-                    }`}
-                  >
-                    {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-brand-400 shadow-brand" />}
-                    <Icon size={16} strokeWidth={active ? 2.1 : 1.7} className={active ? "text-brand-300" : "text-slate-500 group-hover:text-slate-300"} />
-                    {!collapsed && <span className="truncate">{item.name}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+        <div className="flex flex-col gap-1">
+          {groups.map(({ name, icon: GroupIcon, items }) => {
+            const open = !foldable || openGroup === name;
+            if (collapsed && foldable) {
+              return (
+                <button key={name} type="button" aria-label={name} title={name} onClick={() => { setOpenGroup(name); setCollapsed(false); }}
+                  className={`flex justify-center rounded-lg px-2.5 py-2.5 transition ${name === currentGroup ? "bg-brand-400/10 text-brand-300" : "text-slate-500 hover:bg-veil/[0.035] hover:text-slate-300"}`}>
+                  <GroupIcon size={16} />
+                </button>
+              );
+            }
+            const links = items.map((item) => {
+              const active = isActive(item, pathname);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={collapsed ? item.name : undefined}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setMobileOpen(false)}
+                  className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] transition ${collapsed ? "justify-center" : ""} ${
+                    active
+                      ? "bg-brand-400/10 text-brand-300"
+                      : "text-slate-400 hover:bg-veil/[0.035] hover:text-slate-100"
+                  }`}
+                >
+                  <Icon size={16} strokeWidth={1.7} className={`shrink-0 ${active ? "" : "text-slate-500 group-hover:text-slate-300"}`} />
+                  {!collapsed && <span className="truncate">{item.name}</span>}
+                </Link>
+              );
+            });
+            return (
+              <div key={name}>
+                {foldable ? (
+                  <button type="button" aria-expanded={open} onClick={() => setOpenGroup(open ? undefined : name)}
+                    className={`flex w-full items-center rounded-lg px-2.5 py-2 transition hover:bg-veil/[0.035] hover:text-slate-200 ${open || name === currentGroup ? "text-slate-300" : "text-slate-500"}`}>
+                    <span className="text-xs">{name}</span>
+                    <ChevronDown size={14} className={`ml-auto transition-transform ${open ? "" : "-rotate-90"}`} />
+                  </button>
+                ) : !collapsed && <p className="px-2.5 pb-2 text-xs text-slate-500">{name}</p>}
+                {open && <div className={`flex flex-col gap-0.5 ${foldable ? "pb-3" : ""}`}>{links}</div>}
+              </div>
+            );
+          })}
         </div>
       </nav>
 
       <div className="border-t border-veil/8 p-3">
-        <AccountMenu collapsed={collapsed} />
+        <AccountMenu collapsed={collapsed} items={moreItems} onNavigate={() => setMobileOpen(false)} />
       </div>
     </div>
   );
@@ -156,7 +189,6 @@ export function AppShell({ children }: AppShellProps) {
               Search anything
               <span className="ml-auto rounded border border-veil/10 px-1.5 py-0.5 font-mono text-[9px] text-slate-600">⌘K</span>
             </Button>
-            <ThemeToggle />
             <button type="button" aria-label="帮助" className="rounded-lg p-2 text-slate-500 transition hover:bg-veil/5 hover:text-slate-200">
               <CircleHelp size={18} />
             </button>
