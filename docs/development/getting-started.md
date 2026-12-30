@@ -24,6 +24,8 @@ npm run local
 
 This needs only Node.js and Go, not Docker. It starts PostgreSQL 17, the API and the Console on this computer, creates a platform administrator, a finance account and two sample customers, and writes their one-time password links to `tmp/local/password-links.txt`. Open `http://localhost:3000`. Press Ctrl+C to stop; the data stays in `tmp/local`, and deleting that folder starts over.
 
+It also builds the [CLI for AI tools](../usage/ai-cli.md) into `tmp/local` and sets sample prices for the models, so you can let an AI import a company into it.
+
 `npm run local -- --db-only` starts a separate, empty database for the Go tests and prints the `AETHERGATE_TEST_DATABASE_URL` to set. Without that variable the database tests are skipped.
 
 ## Daily startup sequence
@@ -150,6 +152,7 @@ The API also exposes organization, API-key, workspace, project, account, model, 
 | `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `127.0.0.1:8080`. |
 | `AETHERGATE_AUTH_KEY` | Required with a database: 32 random bytes as hexadecimal. Encrypts authenticator secrets. |
 | `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. People sign in instead. |
+| `AETHERGATE_PUBLIC_EDGE_URL` | Optional address where customers reach the edge. Shown next to new API keys. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit `migrate` command. |
 | `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes, unique per environment. Never expose it to the Console or commit it. |
@@ -200,8 +203,8 @@ Run before opening a pull request:
 npm run typecheck
 npm run lint
 npm run build
-go test ./apps/api/...
-go vet ./apps/api/...
+go test ./...
+go vet ./...
 ```
 
 ## Environment rules

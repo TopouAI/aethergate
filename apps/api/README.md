@@ -32,6 +32,7 @@ The server listens on `127.0.0.1:8080` by default. Override it with `AETHERGATE_
 | `AETHERGATE_API_ADDR` | HTTP listen address; defaults to `127.0.0.1:8080`. |
 | `AETHERGATE_AUTH_KEY` | Required with a database: 32 random bytes as hexadecimal. Encrypts authenticator secrets, so APIs that share a database need the same key. |
 | `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. Acts as a platform administrator; writes also need `X-AetherGate-Actor`. |
+| `AETHERGATE_PUBLIC_EDGE_URL` | Optional address where customers reach the edge, such as `https://api.example.com`. Shown next to new API keys. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit migrate command. |
 | `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes. Never expose it to the Console or commit it. |
@@ -50,6 +51,15 @@ Accounts, described in [Accounts and permissions](../../docs/architecture/access
 - `GET|POST /api/v1/users`
 - `POST /api/v1/users/{userID}/{disable|enable|role|reset-password|reset-mfa}`
 
+AI tools, described in the same document. The first five are for the AI itself:
+
+- `POST /api/v1/agent/logins`
+- `GET /api/v1/agent`, `GET /api/v1/agent/operations`, `GET /api/v1/agent/requests`
+- `POST /api/v1/agent/logout`
+- `GET|POST /api/v1/agents`, `POST /api/v1/agents/lookup`, `POST /api/v1/agents/{agentID}/revoke`
+- `GET /api/v1/agent-activity`
+- `GET /api/v1/agent-requests`, `POST /api/v1/agent-requests/{requestID}/{approve|reject}`
+
 System and observability:
 
 - `GET /healthz`
@@ -64,6 +74,7 @@ Enterprise control plane:
 - `GET /api/v1/organizations/{organizationID}`
 - `GET|POST /api/v1/api-keys`
 - `POST /api/v1/api-keys/{apiKeyID}/revoke`
+- `POST /api/v1/api-keys/{apiKeyID}/secret`
 - `GET /api/v1/provider-health-events`
 - `GET /api/v1/provider-health-probes`
 - `POST /api/v1/providers/{providerID}/health/probes`

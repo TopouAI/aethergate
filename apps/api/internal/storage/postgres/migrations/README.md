@@ -10,4 +10,6 @@ API-key plaintext secrets are never stored; only a 32-byte digest is persisted. 
 
 The identity migration adds accounts, sessions, one-time password links and the append-only sign-in log. It replaces the older `members`, `roles` and `role_bindings` tables, which stay in place unused. Passwords are Argon2id hashes, tokens are stored only as digests, and authenticator secrets are encrypted with `AETHERGATE_AUTH_KEY`.
 
+The AI access migration (`000005`) adds the credentials of AI tools and the requests that wait for an approval. It also marks API keys whose secret nobody has collected yet. Number `000004` is reserved for parallel work; the runner applies whatever is missing in order.
+
 The down migration is intended for disposable development environments. Production rollback should normally use a forward corrective migration and a database restore plan.
