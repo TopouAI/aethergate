@@ -40,4 +40,6 @@ export type ModelRecord = {
   supportsJson: boolean;
   regions: string[];
   createdAt: string;
+  /** ModelDock's name for a model that runs there. Empty: our own engine. */
+  modelDockModel?: string;
 };

@@ -14,6 +14,7 @@ The roadmap is outcome-based. Dates and version numbers will be assigned after t
 - [ ] Add CI for documentation, frontend, Go, and deployment validation
 
 - [x] Edge, ledger and LiteLLM adapter with contract tests
+- [x] [ModelDock](../architecture/modeldock.md) as the only outside upstream
 
 ## Phase 1 — Enterprise control plane
 

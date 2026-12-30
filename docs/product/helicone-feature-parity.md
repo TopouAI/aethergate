@@ -34,7 +34,7 @@ Re-audit the upstream repository before each major release. Any newly discovered
 | Capability | Helicone reference | AetherGate destination | Current status | Acceptance boundary |
 | --- | --- | --- | --- | --- |
 | OpenAI-compatible gateway | Worker/gateway proxy and control-plane routes | LiteLLM data plane plus Go control plane | `In progress` | Sanitized server configuration plus liveness/readiness diagnostics and a HeroUI integration gate exist; real streaming/non-streaming traffic, cancellation, AetherGate/virtual-key enforcement, routing, usage attribution, and provider-failure evidence remain. |
-| Multi-provider routing | Provider, proxy, model registry, provider-status domains | Providers, Models, routing policies | `In progress` | Ordered routes, weighted routes, fallbacks, retries, and health state are enforced. |
+| Multi-provider routing | Provider, proxy, model registry, provider-status domains | Providers, Models, routing policies | `In progress` | Outside providers are routed by [ModelDock](../architecture/modeldock.md), so AetherGate enforces none of this itself. The Providers and Routing screens still exist but are no longer in the menu. |
 | Provider credentials | Vault and provider controllers | Enterprise Vault | `In progress` | Metadata-only API, per-version AES-256-GCM envelope encryption, rotation/disable, internal-only resolution, immutable access evidence, PostgreSQL schema, and HeroUI workspace exist; external KMS/key-ring rewrap, live worker/provider integration, auth, and database verification remain. |
 | Model catalog | Model registry, comparison, pricing | Models | `In progress` | Aliases, capabilities, context limits, prices, regions, and lifecycle state are managed. |
 | Response streaming | Proxy/worker stream path | LiteLLM data plane | `Baseline` | SSE chunks, cancellation, token accounting, and errors are preserved. |
@@ -129,13 +129,13 @@ These are required product capabilities even though they are not strict Helicone
 
 ## Console route coverage
 
-The HeroUI v3 shell registers the following information architecture. Dashboard, Requests, Organizations, API Keys, Workspaces, Projects, Members, Models, Providers and Provider Health, Routing, Rate limits, Budgets, Alerts, Webhooks, Scheduled Reports, Notifications, Enterprise Vault, Audit Trail, and Developer Integration Diagnostics currently have purpose-built interfaces; unfinished routes intentionally show migration status instead of a false finished screen.
+The HeroUI v3 shell registers the following information architecture. Dashboard, Requests, Organizations, API Keys, Workspaces, Projects, Members, Models, ModelDock, Rate limits, Budgets, Alerts, Webhooks, Scheduled Reports, Notifications, Enterprise Vault, Audit Trail, and Developer Integration Diagnostics currently have purpose-built interfaces; unfinished routes intentionally show migration status instead of a false finished screen.
 
 | Area | Routes |
 | --- | --- |
 | Observe | `/dashboard`, `/requests`, `/sessions`, `/traces`, `/users`, `/properties`, `/cache`, `/hql` |
 | Improve | `/prompts`, `/datasets`, `/playground`, `/evaluators`, `/experiments`, `/fine-tuning` |
-| Operate | `/models`, `/providers`, `/rate-limits`, `/alerts`, `/webhooks`, `/reports` |
+| Operate | `/models`, `/modeldock`, `/rate-limits`, `/alerts`, `/webhooks`, `/reports` |
 | Enterprise | `/organizations`, `/workspaces`, `/projects`, `/members`, `/api-keys`, `/budgets`, `/billing`, `/vault`, `/audit`, `/settings`, `/notifications`, `/developer` |
 
 ## Definition of done for each row

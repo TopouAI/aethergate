@@ -97,7 +97,7 @@ func (r *Repository) ListModels(ctx context.Context, filter platform.ModelFilter
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, provider, display_name, status, context_window, max_output_tokens,
 		       input_price_per_million, output_price_per_million,
-		       supports_tools, supports_vision, supports_json, regions, created_at
+		       supports_tools, supports_vision, supports_json, regions, created_at, COALESCE(modeldock_model, '')
 		FROM models
 		WHERE ($1 = '' OR $1 = 'all' OR provider = $1)
 		  AND ($2 = '' OR $2 = 'all' OR status = $2)
@@ -112,7 +112,7 @@ func (r *Repository) ListModels(ctx context.Context, filter platform.ModelFilter
 	items := make([]platform.Model, 0)
 	for rows.Next() {
 		var item platform.Model
-		if err := rows.Scan(&item.ID, &item.Provider, &item.DisplayName, &item.Status, &item.ContextWindow, &item.MaxOutputTokens, &item.InputPricePerMillion, &item.OutputPricePerMillion, &item.SupportsTools, &item.SupportsVision, &item.SupportsJSON, &item.Regions, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.Provider, &item.DisplayName, &item.Status, &item.ContextWindow, &item.MaxOutputTokens, &item.InputPricePerMillion, &item.OutputPricePerMillion, &item.SupportsTools, &item.SupportsVision, &item.SupportsJSON, &item.Regions, &item.CreatedAt, &item.ModelDockModel); err != nil {
 			return nil, fmt.Errorf("scan model: %w", err)
 		}
 		items = append(items, item)
@@ -132,10 +132,10 @@ func (r *Repository) UpsertModel(ctx context.Context, model platform.Model) (pla
 		  output_price_per_million = EXCLUDED.output_price_per_million,
 		  supports_tools = EXCLUDED.supports_tools, supports_vision = EXCLUDED.supports_vision,
 		  supports_json = EXCLUDED.supports_json, regions = EXCLUDED.regions
-		RETURNING created_at`, model.ID, model.Provider, model.DisplayName, model.Status, model.ContextWindow,
+		RETURNING created_at, COALESCE(modeldock_model, '')`, model.ID, model.Provider, model.DisplayName, model.Status, model.ContextWindow,
 		model.MaxOutputTokens, model.InputPricePerMillion, model.OutputPricePerMillion, model.SupportsTools,
 		model.SupportsVision, model.SupportsJSON, model.Regions, model.CreatedAt)
-	if err := row.Scan(&model.CreatedAt); err != nil {
+	if err := row.Scan(&model.CreatedAt, &model.ModelDockModel); err != nil {
 		return platform.Model{}, fmt.Errorf("upsert model: %w", err)
 	}
 	return model, nil

@@ -10,4 +10,6 @@ API-key plaintext secrets are never stored; only a 32-byte digest is persisted. 
 
 The identity migration adds accounts, sessions, one-time password links and the append-only sign-in log. It replaces the older `members`, `roles` and `role_bindings` tables, which stay in place unused. Passwords are Argon2id hashes, tokens are stored only as digests, and authenticator secrets are encrypted with `AETHERGATE_AUTH_KEY`.
 
+The ModelDock migration adds one connection row, with the key encrypted under `AETHERGATE_VAULT_KEK`, and a column that marks the models running there. Rolling it back disables those models, so their requests cannot reach our own engine by accident.
+
 The down migration is intended for disposable development environments. Production rollback should normally use a forward corrective migration and a database restore plan.

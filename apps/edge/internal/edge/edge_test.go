@@ -70,7 +70,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h.store.AddModel(ledger.Model{ID: modelID, Provider: "self-hosted", ContextWindow: 100_000, MaxOutputTokens: 1_000})
-	h.store.AddCaller(sha256.Sum256([]byte(secret)), ledger.Caller{APIKeyID: "key", OrganizationID: "org", RPM: 1000, TPM: 1_000_000, Models: []string{modelID}})
+	h.store.AddCaller(sha256.Sum256([]byte(secret)), ledger.Caller{APIKeyID: "key", OrganizationID: "org", RPM: 1000, TPM: 1_000_000, Models: []string{modelID, soldAs, "modeldock/" + dockName}})
 	h.price(t)
 	h.topup(t, balance)
 	config := edge.DefaultConfig()

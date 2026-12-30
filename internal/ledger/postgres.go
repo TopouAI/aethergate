@@ -56,14 +56,16 @@ func (s *Postgres) Authenticate(ctx context.Context, digest [32]byte) (Caller, e
 
 func (s *Postgres) Models(ctx context.Context, ids []string) ([]Model, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, provider, context_window, max_output_tokens FROM models
-		WHERE id = ANY($1) AND status IN ('active', 'preview') ORDER BY id`, ids)
+		SELECT m.id, m.provider, m.context_window, m.max_output_tokens, COALESCE(m.modeldock_model, ''),
+		       m.modeldock_model IS NOT NULL AND NOT COALESCE((SELECT enabled FROM modeldock_connection), false)
+		FROM models m
+		WHERE m.id = ANY($1) AND m.status IN ('active', 'preview') ORDER BY m.id`, ids)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Model, error) {
 		var m Model
-		err := row.Scan(&m.ID, &m.Provider, &m.ContextWindow, &m.MaxOutputTokens)
+		err := row.Scan(&m.ID, &m.Provider, &m.ContextWindow, &m.MaxOutputTokens, &m.ModelDock, &m.Paused)
 		return m, err
 	})
 }

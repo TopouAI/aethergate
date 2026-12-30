@@ -11,7 +11,7 @@ AetherGate 面向需要统一路由、计量、治理和分析大模型 API 流�
 ## 当前已经可用的内容
 
 - 基于 Next.js 16、React 19、Tailwind CSS v4 和 HeroUI v3 的深色 Console。
-- 已可交互的 Dashboard、Requests、Organizations、API Keys、Workspaces、Projects、Members、Models、Providers 与 Provider Health、Routing、Rate limits、Budgets、Alerts、Webhooks、Scheduled Reports、Notifications、Enterprise Vault、Audit Trail 和 Developer Integration Diagnostics 产品页面。
+- 已可交互的 Dashboard、Requests、Organizations、API Keys、Workspaces、Projects、Members、Models、ModelDock、Rate limits、Budgets、Alerts、Webhooks、Scheduled Reports、Notifications、Enterprise Vault、Audit Trail 和 Developer Integration Diagnostics 产品页面。
 - Helicone 对标范围中的全部产品路由已经登记；未完成模块会显示真实迁移状态，不会伪装成已交付功能。
 - Go 控制面 API 已提供健康检查、可观测性、企业、API Key、工作空间、项目、成员、模型、提供商健康、路由、限流、预算、告警、Webhooks、定时报表、通知、信封加密 Vault、不可变审计事件、哈希链校验、保留策略、审计导出和凭据安全的 LiteLLM 诊断端点。
 - 已实现内存开发存储，并提供可选的 pgx/PostgreSQL 存储层和显式、可逆的迁移脚本。
@@ -20,7 +20,7 @@ AetherGate 面向需要统一路由、计量、治理和分析大模型 API 流�
 - `deploy/compose/core` 下已有接入层、API、LiteLLM、PostgreSQL、PgBouncer 与 Valkey 的 Stack。
 - [Helicone → AetherGate 功能迁移矩阵](./docs/product/helicone-feature-parity.md)已经按功能列出验收边界。
 
-已实现的 Console 页面会调用 Go API；当 API 不可用时，会明确显示为本地预览数据。Billing 页面只读取真实账本，不使用样例数据；其余可观测性页面仍是开发种子数据。LiteLLM 配置与 liveness/readiness 诊断已经实现，Master Key 不会返回浏览器，也不会读取 LiteLLM 内部表；接入层已用真实 LiteLLM 和模拟模型验证普通与流式调用、扣费和失败处理，尚未接入真实推理服务。主动 Provider 检查、报表生成、外部通知投递、审计导出文件生成和特权保留清理仍需要独立 Worker。Vault 元数据、AES-256-GCM 信封加密、版本轮换、禁用、仅内部解析和访问证据已经实现，但外部 KMS/密钥环重包与真实 Provider/Worker 解析尚未完成。审计追加、检索、哈希链校验以及保留/导出控制面已经实现，但所有管理领域的自动审计事件写入尚未完成。租户认证、HTTP 权限强制、真实 Worker 执行和真实数据库集成仍属于基础阶段工作，不会提前标记为完成。
+已实现的 Console 页面会调用 Go API；当 API 不可用时，会明确显示为本地预览数据。Billing 页面只读取真实账本，不使用样例数据；其余可观测性页面仍是开发种子数据。LiteLLM 配置与 liveness/readiness 诊断已经实现，Master Key 不会返回浏览器，也不会读取 LiteLLM 内部表；接入层已用真实 LiteLLM、模拟模型和模拟 ModelDock 验证普通与流式调用、扣费和失败处理，尚未接入真实的推理服务和 ModelDock。主动 Provider 检查、报表生成、外部通知投递、审计导出文件生成和特权保留清理仍需要独立 Worker。Vault 元数据、AES-256-GCM 信封加密、版本轮换、禁用、仅内部解析和访问证据已经实现，但外部 KMS/密钥环重包与真实 Provider/Worker 解析尚未完成。审计追加、检索、哈希链校验以及保留/导出控制面已经实现，但所有管理领域的自动审计事件写入尚未完成。租户认证、HTTP 权限强制、真实 Worker 执行和真实数据库集成仍属于基础阶段工作，不会提前标记为完成。
 
 ## 为什么需要 AetherGate
 
@@ -44,14 +44,15 @@ flowchart TD
     A --> G
     A --> P[("PostgreSQL")]
     A --> R[("Redis")]
-    G --> M["OpenAI / Anthropic / Gemini / Bedrock / 其他供应商"]
+    G --> M["自有推理引擎"]
+    G --> D["ModelDock\n（外部供应商）"]
     G --> E["用量事件"]
     E --> W["AetherGate Worker\nGo"]
     W --> CH[("ClickHouse\n规划中")]
     A --> CH
 ```
 
-接入层是客户唯一入口，负责验 Key、预占余额和结算，详见[接入层与账本](./docs/architecture/edge.md)。LiteLLM 只在内网做协议转换和节点选择。AetherGate 是企业控制面，负责租户、权限、治理、可观测性、报表和产品工作流。详细职责见[系统架构](./docs/architecture/system-overview.md)。
+接入层是客户唯一入口，负责验 Key、预占余额和结算，详见[接入层与账本](./docs/architecture/edge.md)。LiteLLM 只在内网做协议转换和节点选择。外部供应商由 [ModelDock](./docs/architecture/modeldock.md) 管理，它是唯一的外部上游。AetherGate 是企业控制面，负责租户、权限、治理、可观测性、报表和产品工作流。详细职责见[系统架构](./docs/architecture/system-overview.md)。
 
 ## 本地启动
 

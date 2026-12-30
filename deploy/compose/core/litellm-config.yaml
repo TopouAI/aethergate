@@ -6,6 +6,9 @@
 # model_name must equal the model ID in the AetherGate catalog.
 # Do not configure fallbacks from a self-hosted model to an external API: that
 # changes where customer data goes. The edge also disables fallbacks per call.
+#
+# ModelDock is not configured here: the Console stores it in LiteLLM's database
+# as the entry "modeldock". Do not edit that entry in LiteLLM's own UI.
 
 model_list:
   - model_name: self-hosted-model

@@ -63,6 +63,9 @@ type Model struct {
 	SupportsJSON          bool      `json:"supportsJson"`
 	Regions               []string  `json:"regions"`
 	CreatedAt             time.Time `json:"createdAt"`
+	// ModelDockModel is ModelDock's name for a model that runs there. It is set
+	// only through the ModelDock settings; empty means our own engine.
+	ModelDockModel string `json:"modelDockModel"`
 }
 
 type ModelFilter struct {

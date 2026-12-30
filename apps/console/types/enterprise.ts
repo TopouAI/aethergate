@@ -21,6 +21,7 @@ export type APIKeyStatus = "active" | "revoked" | "expired";
 
 export type APIKeyRecord = {
   id: string;
+  organizationId?: string;
   name: string;
   prefix: string;
   project: string;

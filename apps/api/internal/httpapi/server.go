@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/topoai/aethergate/apps/api/internal/identity"
+	"github.com/topoai/aethergate/apps/api/internal/modeldock"
 	"github.com/topoai/aethergate/apps/api/internal/platform"
 	"github.com/topoai/aethergate/internal/ledger"
 )
@@ -50,6 +51,7 @@ type Options struct {
 	Source       string
 	Ledger       ledger.Store
 	Identity     *identity.Service
+	ModelDock    *modeldock.Service
 	ServiceToken string
 	// OpenAccess treats every caller as an administrator. Sample data only.
 	OpenAccess bool
@@ -93,6 +95,7 @@ func newHandler(logger *slog.Logger, options Options, gate *gate) http.Handler {
 	registerLiteLLMRoutes(mux)
 	registerBillingRoutes(mux, logger, options.Ledger)
 	registerIdentityRoutes(mux, logger, options.Identity)
+	registerModelDockRoutes(mux, logger, options.ModelDock)
 	return s.recoverPanic(s.accessLog(gate.protect(mux)))
 }
 

@@ -1,10 +1,11 @@
 // Runs the whole console on this computer, without Docker:
 //
-//   npm run local                 database, API, console and two sample customers
+//   npm run local                 database, API, edge, console and two sample customers
 //   npm run local -- --db-only    only an empty database for the Go tests, apart from the one above
 //
 // Everything lives in tmp/local, which Git ignores. Delete that folder to start
-// again from nothing. Use it for test data only.
+// again from nothing. Use it for test data only. tools/mockllm stands in for
+// LiteLLM and also pretends to be ModelDock.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const home = path.join(root, "tmp", "local");
 const windows = process.platform === "win32";
 const testDatabase = process.argv.includes("--db-only");
-const ports = { database: testDatabase ? 55434 : 55433, api: 8080, console: 3000 };
+const ports = { database: testDatabase ? 55434 : 55433, api: 8080, edge: 8090, console: 3000, mock: 18000 };
 const postgresVersion = "17.12.0-beta.19";
 
 function run(command, args, options = {}) {
@@ -74,11 +75,11 @@ function startPostgres(postgres, data) {
 
 function loadSecrets() {
   const file = path.join(home, "secrets.json");
-  if (!existsSync(file)) {
-    const secret = () => randomBytes(32).toString("hex");
-    writeFileSync(file, JSON.stringify({ database: secret(), serviceToken: secret(), authKey: secret() }, null, 2), { mode: 0o600 });
-  }
-  return JSON.parse(readFileSync(file, "utf8"));
+  const secret = () => randomBytes(32).toString("hex");
+  const saved = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const secrets = { database: secret(), serviceToken: secret(), authKey: secret(), vaultKey: randomBytes(32).toString("base64"), ...saved };
+  writeFileSync(file, JSON.stringify(secrets, null, 2), { mode: 0o600 });
+  return secrets;
 }
 
 const children = [];
@@ -109,14 +110,16 @@ async function waitFor(url) {
   throw new Error(`${url} did not start`);
 }
 
-async function createSampleAccounts(token) {
-  const api = `http://127.0.0.1:${ports.api}/api/v1`;
-  const call = async (method, route, body) => {
-    const response = await fetch(`${api}/${route}`, { method, body: body && JSON.stringify(body), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-AetherGate-Actor": "local-setup" } });
+function connectAPI(token) {
+  return async (method, route, body) => {
+    const response = await fetch(`http://127.0.0.1:${ports.api}/api/v1/${route}`, { method, body: body && JSON.stringify(body), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-AetherGate-Actor": "local-setup" } });
     const payload = await response.json();
     if (!response.ok) throw new Error(`${route}: ${payload.error?.message}`);
     return payload;
   };
+}
+
+async function createSampleAccounts(call) {
   if ((await call("GET", "users")).data.length > 0) return;
   const links = [];
   const account = async (label, input) => {
@@ -150,22 +153,34 @@ try {
   startPostgres(postgres, data);
   stopDatabase = () => spawnSync(postgres("pg_ctl"), ["-D", data, "-m", "fast", "stop"], apart);
   const databaseURL = `postgres://postgres:${secrets.database}@127.0.0.1:${ports.database}/postgres?sslmode=disable`;
-  const env = { ...process.env, AETHERGATE_DATABASE_URL: databaseURL, AETHERGATE_ADMIN_TOKEN: secrets.serviceToken, AETHERGATE_AUTH_KEY: secrets.authKey, AETHERGATE_API_ADDR: `127.0.0.1:${ports.api}` };
+  const env = { ...process.env, AETHERGATE_DATABASE_URL: databaseURL, AETHERGATE_ADMIN_TOKEN: secrets.serviceToken, AETHERGATE_AUTH_KEY: secrets.authKey, AETHERGATE_API_ADDR: `127.0.0.1:${ports.api}`,
+    AETHERGATE_VAULT_KEK: secrets.vaultKey, AETHERGATE_EDGE_ADDR: `127.0.0.1:${ports.edge}`, LITELLM_BASE_URL: `http://127.0.0.1:${ports.mock}`, LITELLM_MASTER_KEY: "local", LITELLM_EDGE_KEY: "local" };
   const go = findGo();
   run(go, ["run", "./apps/api/cmd/migrate"], { env });
   if (testDatabase) {
     console.log(`\nBefore go test, set AETHERGATE_TEST_DATABASE_URL to:\n${databaseURL}\n\nPress Ctrl+C to stop.`);
     setInterval(() => {}, 1 << 30);
   } else {
-    const api = path.join(home, windows ? "api.exe" : "api");
-    run(go, ["build", "-o", api, "./apps/api/cmd/server"]);
-    start("API", api, [], { env });
+    const startGo = (name, source, args = []) => {
+      const program = path.join(home, windows ? `${name}.exe` : name);
+      run(go, ["build", "-o", program, source]);
+      start(name, program, args, { env });
+    };
+    startGo("mockllm", "./tools/mockllm", ["-addr", `127.0.0.1:${ports.mock}`]);
+    startGo("api", "./apps/api/cmd/server");
+    startGo("edge", "./apps/edge/cmd/edge");
     await waitFor(`http://127.0.0.1:${ports.api}/readyz`);
-    await createSampleAccounts(secrets.serviceToken);
+    await waitFor(`http://127.0.0.1:${ports.edge}/readyz`);
+    const call = connectAPI(secrets.serviceToken);
+    await createSampleAccounts(call);
+    // The stand-in for LiteLLM forgets the ModelDock settings when it stops.
+    if ((await call("GET", "modeldock")).data.connection) await call("POST", "modeldock/test");
     start("Console", process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "-H", "127.0.0.1", "-p", String(ports.console)],
       { cwd: path.join(root, "apps", "console"), env: { ...process.env, AETHERGATE_API_URL: `http://127.0.0.1:${ports.api}/api/v1` } });
     await waitFor(`http://127.0.0.1:${ports.console}/api/health`);
     console.log(`\nConsole: http://localhost:${ports.console}   Press Ctrl+C to stop.`);
+    console.log(`Customers' entry point: http://127.0.0.1:${ports.edge}/v1`);
+    console.log(`Pretend ModelDock: address http://127.0.0.1:${ports.mock}/modeldock/v1, key mock-modeldock-key`);
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

@@ -6,6 +6,9 @@
 // Directives in the last message: [fail] returns 500, [busy] returns 429,
 // [cut] drops the connection mid-stream, [nousage] omits usage, [slow] waits
 // 200 ms per token, [tokens=N] sets the output length.
+//
+// It also imitates ModelDock, and the part of LiteLLM that forwards to it. See
+// modeldock.go.
 package mock
 
 import (
@@ -33,7 +36,12 @@ func Handler() http.Handler {
 	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, 200, map[string]int64{"requests": seen.Requests.Load(), "input": seen.Input.Load(), "output": seen.Output.Load()})
 	})
-	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) { chat(w, r, seen) })
+	forward := registerModelDock(mux)
+	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		if !forward(w, r) {
+			chat(w, r, seen)
+		}
+	})
 	return mux
 }
 
@@ -50,6 +58,9 @@ func chat(w http.ResponseWriter, r *http.Request, seen *totals) {
 		return
 	}
 	last := string(request.Messages[len(request.Messages)-1])
+	if strings.HasSuffix(request.Model, "-no-usage") {
+		last += "[nousage]"
+	}
 	seen.Requests.Add(1)
 	if strings.Contains(last, "[fail]") {
 		reply(w, 500, map[string]any{"error": map[string]string{"message": "mock failure", "type": "server_error"}})

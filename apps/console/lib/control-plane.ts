@@ -15,6 +15,8 @@ import type { AuditEvent, AuditExport, AuditIntegrityResult, AuditOutcome, Audit
 import type { VaultAccessEvent, VaultScopeType, VaultSecret, VaultSecretKind } from "@/types/vault";
 import type { LiteLLMIntegrationStatus } from "@/types/integration";
 import type { Role, Session, UserAccount } from "@/types/identity";
+import type { ModelPrice } from "@/types/billing";
+import type { ModelDockConnection, ModelDockModel, ModelDockModelTest, ModelDockOffer } from "@/types/modeldock";
 
 // Same origin: proxy.ts forwards these calls to the API with the session cookie.
 const API_BASE_URL = "/api/v1";
@@ -88,6 +90,42 @@ export async function createAPIKey(input: CreateAPIKeyInput) {
 
 export async function revokeAPIKey(id: string) {
   return request<DataResponse<APIKeyRecord>>(`/api-keys/${encodeURIComponent(id)}/revoke`, { method: "POST", headers: { "X-AetherGate-Actor": "holden@topoai.dev" } });
+}
+
+export async function getModelDock(signal?: AbortSignal) {
+  return request<DataResponse<{ connection: ModelDockConnection | null; models: ModelDockModel[] }>>("/modeldock", { signal });
+}
+
+export async function saveModelDock(input: { baseUrl: string; key: string }) {
+  return request<DataResponse<ModelDockConnection>>("/modeldock", { method: "PUT", body: JSON.stringify(input) });
+}
+
+export async function changeModelDock(action: "test" | "enable" | "disable") {
+  return request<DataResponse<ModelDockConnection>>(`/modeldock/${action}`, { method: "POST" });
+}
+
+export async function listModelDockOffers(signal?: AbortSignal) {
+  return request<DataResponse<ModelDockOffer[]>>("/modeldock/offers", { signal });
+}
+
+export async function setModelDockModel(input: ModelDockModel & { move: boolean }) {
+  return request<DataResponse<ModelDockModel>>("/modeldock/models", { method: "PUT", body: JSON.stringify(input) });
+}
+
+export async function testModelDockModel(id: string) {
+  return request<DataResponse<ModelDockModelTest>>("/modeldock/models/test", { method: "POST", body: JSON.stringify({ id }) });
+}
+
+export async function removeModelDockModel(id: string) {
+  return request<DataResponse<{ id: string }>>("/modeldock/models/remove", { method: "POST", body: JSON.stringify({ id }) });
+}
+
+export async function listPrices(signal?: AbortSignal) {
+  return request<ListResponse<ModelPrice>>("/billing/prices", { signal });
+}
+
+export async function setPrice(input: Pick<ModelPrice, "modelId" | "currency" | "inputMicrosPerMillion" | "cachedInputMicrosPerMillion" | "outputMicrosPerMillion">) {
+  return request<DataResponse<ModelPrice>>("/billing/prices", { method: "POST", body: JSON.stringify(input) });
 }
 
 export async function listWorkspaces(organizationId: string, signal?: AbortSignal) {

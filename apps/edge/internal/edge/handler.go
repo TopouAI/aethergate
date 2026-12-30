@@ -122,6 +122,9 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 	}
 	data := make([]map[string]any, 0, len(models))
 	for _, model := range models {
+		if model.Paused {
+			continue
+		}
 		data = append(data, map[string]any{"id": model.ID, "object": "model", "owned_by": model.Provider,
 			"context_window": model.ContextWindow, "max_output_tokens": model.MaxOutputTokens})
 	}
@@ -167,6 +170,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "model_not_found", "The model does not exist or this key may not use it.")
 		return
 	}
+	if model.Paused {
+		writeError(w, http.StatusServiceUnavailable, "model_unavailable", "This model is temporarily unavailable.")
+		return
+	}
 	maxInput, maxOutput, err := request.limits(model)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
@@ -186,9 +193,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	stopWatching := context.AfterFunc(r.Context(), func() { time.AfterFunc(s.config.DrainTimeout, cancel) })
 	defer stopWatching()
 
-	result := outcome{requestID: requestID, started: started, status: ledger.StatusNeedsReview, reason: "edge_panic"}
+	result := outcome{requestID: requestID, started: started, status: ledger.StatusNeedsReview, reason: "edge_panic", engine: "own"}
+	if model.ModelDock != "" {
+		result.engine = "modeldock"
+	}
 	defer func() { s.finish(&result) }()
-	call := litellm.Call{RequestID: requestID, Model: model.ID, Stream: request.stream, Fields: request.fields}
+	call := litellm.Call{RequestID: requestID, Model: model.ID, ModelDock: model.ModelDock, Stream: request.stream, Fields: request.fields}
 	if request.stream {
 		s.stream(ctx, w, r, call, request.includeUsage, &result)
 	} else {
@@ -219,6 +229,7 @@ type outcome struct {
 	firstToken time.Duration
 	status     string
 	reason     string
+	engine     string
 	usage      litellm.Usage
 }
 
@@ -345,7 +356,7 @@ func (s *Server) finish(result *outcome) {
 			break
 		}
 	}
-	attributes := []any{"request_id", result.requestID, "outcome", result.status, "reason", result.reason,
+	attributes := []any{"request_id", result.requestID, "engine", result.engine, "outcome", result.status, "reason", result.reason,
 		"input_tokens", result.usage.Input, "cached_input_tokens", result.usage.CachedInput, "output_tokens", result.usage.Output,
 		"latency_ms", timing.Latency.Milliseconds(), "first_token_ms", timing.FirstToken.Milliseconds()}
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/topoai/aethergate/apps/api/internal/httpapi"
 	"github.com/topoai/aethergate/apps/api/internal/identity"
+	"github.com/topoai/aethergate/apps/api/internal/modeldock"
 	"github.com/topoai/aethergate/apps/api/internal/platform"
 	postgresstorage "github.com/topoai/aethergate/apps/api/internal/storage/postgres"
 	"github.com/topoai/aethergate/internal/ledger"
@@ -27,10 +28,11 @@ func main() {
 	options := httpapi.Options{Repository: repository, Source: repositorySource, ServiceToken: os.Getenv("AETHERGATE_ADMIN_TOKEN")}
 	address := envOrDefault("AETHERGATE_API_ADDR", "127.0.0.1:8080")
 	if databaseURL := strings.TrimSpace(os.Getenv("AETHERGATE_DATABASE_URL")); databaseURL != "" {
-		store, accounts := openAccounts(logger, databaseURL)
+		store, accounts, dock := openServices(logger, databaseURL)
 		defer store.Close()
 		defer accounts.Close()
-		options.Ledger, options.Identity = store, accounts
+		defer dock.Close()
+		options.Ledger, options.Identity, options.ModelDock = store, accounts, dock
 	} else if host, _, err := net.SplitHostPort(address); err != nil || (host != "localhost" && !net.ParseIP(host).IsLoopback()) {
 		// Without a database there are no accounts, so everybody would be an administrator.
 		logger.Error("AETHERGATE_DATABASE_URL is required unless the API listens on localhost only", "address", address)
@@ -94,7 +96,7 @@ func configureRepository(logger *slog.Logger) (platform.Repository, string, func
 	return repository, "postgresql", repository.Close
 }
 
-func openAccounts(logger *slog.Logger, databaseURL string) (*ledger.Postgres, *identity.Service) {
+func openServices(logger *slog.Logger, databaseURL string) (*ledger.Postgres, *identity.Service, *modeldock.Service) {
 	fail := func(message string, err error) {
 		logger.Error(message, "error", err)
 		os.Exit(1)
@@ -113,7 +115,11 @@ func openAccounts(logger *slog.Logger, databaseURL string) (*ledger.Postgres, *i
 	if err != nil {
 		fail("accounts unavailable", err)
 	}
-	return store, accounts
+	dock, err := modeldock.Open(ctx, databaseURL, platform.NewVaultProtector("postgresql"), os.Getenv("LITELLM_BASE_URL"), os.Getenv("LITELLM_MASTER_KEY"), logger)
+	if err != nil {
+		fail("ModelDock settings unavailable", err)
+	}
+	return store, accounts, dock
 }
 
 func envOrDefault(key, fallback string) string {
