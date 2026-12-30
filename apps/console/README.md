@@ -1,6 +1,6 @@
 # AetherGate Console
 
-The HeroUI v3 enterprise management UI for organizations, workspaces, projects, members, API keys, models, providers, routing, rate limits, budgets, alerts, webhooks, scheduled reports, notification inbox/routing/escalation, Enterprise Vault, usage, audit workflows, and server-side integration diagnostics.
+The HeroUI v3 enterprise management UI for organizations, workspaces, projects, members, API keys, models, ModelDock, rate limits, budgets, alerts, webhooks, scheduled reports, notification inbox/routing/escalation, Enterprise Vault, usage, audit workflows, and server-side integration diagnostics.
 
 ## Frontend baseline
 
