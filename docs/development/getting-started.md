@@ -22,7 +22,9 @@ npm install
 npm run local
 ```
 
-This needs only Node.js and Go, not Docker. It starts PostgreSQL 17, the API and the Console on this computer, creates a platform administrator, a finance account and two sample customers, and writes their one-time password links to `tmp/local/password-links.txt`. Open `http://localhost:3000`. Press Ctrl+C to stop; the data stays in `tmp/local`, and deleting that folder starts over.
+This needs only Node.js and Go, not Docker. It starts PostgreSQL 17, the API, the edge and the Console on this computer, creates a platform administrator, a finance account and two sample customers, and writes their one-time password links to `tmp/local/password-links.txt`. Open `http://localhost:3000`. Press Ctrl+C to stop; the data stays in `tmp/local`, and deleting that folder starts over.
+
+A small pretend service stands in for LiteLLM, our engine and [ModelDock](../architecture/modeldock.md), so no real key is needed. Enter the address and key that the command prints on the **ModelDock** page, sell a model, create an API key for it and call the edge at `http://127.0.0.1:8090/v1`.
 
 `npm run local -- --db-only` starts a separate, empty database for the Go tests and prints the `AETHERGATE_TEST_DATABASE_URL` to set. Without that variable the database tests are skipped.
 
@@ -152,9 +154,9 @@ The API also exposes organization, API-key, workspace, project, account, model, 
 | `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. People sign in instead. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit `migrate` command. |
-| `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes, unique per environment. Never expose it to the Console or commit it. |
+| `AETHERGATE_VAULT_KEK` | Required for the ModelDock key and persistent Vault writes: standard Base64 encoding of exactly 32 random bytes, unique per environment. Never expose it to the Console or commit it. |
 | `LITELLM_BASE_URL` | Internal absolute HTTP(S) URL for LiteLLM, e.g. `http://127.0.0.1:4000` for a tunneled or local stack. |
-| `LITELLM_MASTER_KEY` | Optional server-only bearer credential for LiteLLM health probes. Never expose it through `NEXT_PUBLIC_*`, logs, or Git. |
+| `LITELLM_MASTER_KEY` | Server-only bearer credential for LiteLLM health probes and the ModelDock settings. Never expose it through `NEXT_PUBLIC_*`, logs, or Git. |
 
 Browsers call the Console, and the Console server forwards to the API. It reads the API address from `apps/console/.env`:
 

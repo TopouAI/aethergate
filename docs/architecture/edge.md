@@ -14,7 +14,8 @@ LiteLLM forwards; it stores no customer, balance or price.
    customer's contract price or the public price, and holds the highest
    possible cost. If the balance is short the customer gets HTTP 402 and
    nothing reaches a model.
-4. `internal/litellm` forwards the call with fallbacks disabled, so a
+4. `internal/litellm` forwards the call to our own engine or, for models sold
+   from there, to [ModelDock](./modeldock.md). Fallbacks are disabled, so a
    self-hosted model never silently becomes an external API.
 5. When the call ends, the ledger charges actual usage and frees the hold.
 
@@ -42,8 +43,9 @@ Put it in the contract, or change `DrainTimeout`.
   1.108.33 silently substitutes its own estimate. In our test with Chinese text
   it reported 36 output tokens instead of 12. The edge cannot tell the
   difference. Before selling a model, call the service directly and confirm
-  that its last stream chunk contains `usage`. Daily reconciliation against
-  the inference service must also catch this.
+  that its last stream chunk contains `usage`; for ModelDock models the
+  Console's **Test** does this. Daily reconciliation against the inference
+  service must also catch this.
 - TPM counts finished calls only, so a burst can briefly exceed it.
 - Only text chat completions are supported.
 

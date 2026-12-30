@@ -10,7 +10,9 @@ flowchart LR
     G --> DB
     C --> A["AetherGate API"]
     A --> L
-    L --> P["Model providers"]
+    L --> SE["Own inference engine"]
+    L --> MD["ModelDock"]
+    MD --> P["Model providers"]
     L --> EV["Usage events"]
     EV --> W["AetherGate Worker"]
     A --> DB[("PostgreSQL")]
@@ -28,7 +30,8 @@ flowchart LR
 | Ledger | Balances, prices, append-only entries | Upstream cost estimates |
 | AetherGate API | Enterprise resources, authorization, policies, mappings, audit, reporting APIs | Model request proxying, LiteLLM internal tables |
 | AetherGate Worker | Asynchronous ingestion, normalization, exports, notifications | Interactive user requests or primary authorization |
-| LiteLLM | Protocol translation, provider credentials, choosing a node within a model group | Customers, balances, prices, direct customer traffic |
+| LiteLLM | Protocol translation, upstream credentials, choosing a node within a model group | Customers, balances, prices, direct customer traffic |
+| [ModelDock](./modeldock.md), a separate system | Outside providers, their keys, priorities and failover | AetherGate's customers, balances, prices |
 | PostgreSQL | Transactional control-plane configuration | High-volume analytical scans after ClickHouse is introduced |
 | PgBouncer | PostgreSQL connection pooling | Schema migrations or ownership of application state |
 | Redis | Bounded cache, coordination, rate-related transient state | Durable source of truth |
@@ -64,6 +67,7 @@ LiteLLM may use a tested session pool later. Do not route schema migrations thro
 - Applications to the edge: customer API keys, stored only as SHA-256 digests.
 - Edge to LiteLLM: one key that may only call chat completions. LiteLLM has no public port.
 - AetherGate API to LiteLLM Admin API: server-side privileged credential.
+- LiteLLM and the API to ModelDock: one key, encrypted in both databases and never shown again.
 - Services to databases: private network, distinct least-privilege accounts.
 - Usage pipeline: organization and request identifiers with idempotent event processing.
 

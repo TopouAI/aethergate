@@ -21,7 +21,7 @@ Public Internet
 AetherGate Edge :8090 ---> PgBouncer ---> PostgreSQL (ledger)
       |
       v
-LiteLLM (private)
+LiteLLM (private) ---> your inference engine, ModelDock
   |                  |
   | direct DB        | Redis
   v                  v
@@ -74,7 +74,12 @@ secrets/pgbouncer_users.txt
 All three files contain secrets and must never be committed to Git.
 
 Then edit `SELF_HOSTED_MODEL` and `SELF_HOSTED_API_BASE` in `.env` to point at
-your vLLM or SGLang service.
+your vLLM or SGLang service. ModelDock is connected later in the Console, not
+here.
+
+Keep a copy of `AETHERGATE_AUTH_KEY`, `AETHERGATE_VAULT_KEK` and
+`LITELLM_SALT_KEY` outside this server. The database backups cannot be fully
+used without them.
 
 ## 3. Validate and start
 
@@ -115,8 +120,9 @@ See [Accounts and permissions](../../../docs/architecture/access.md).
 
 Never publish LiteLLM. Calls that skip the edge are not checked or charged.
 See [Edge and ledger](../../../docs/architecture/edge.md) for pricing and top-ups,
-and [Upgrading LiteLLM](../../../docs/deployment/litellm-upgrade.md) when moving
-an existing server from 1.92.0.
+[ModelDock](../../../docs/architecture/modeldock.md) for selling its models, and
+[Upgrading LiteLLM](../../../docs/deployment/litellm-upgrade.md) when moving an
+existing server.
 
 ## 5. Database access for local AetherGate development
 

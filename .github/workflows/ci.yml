@@ -83,6 +83,7 @@ jobs:
         run: |
           set -a; source deploy/compose/core/.env; set +a
           AETHERGATE_TEST_LITELLM_URL=http://127.0.0.1:4000 AETHERGATE_TEST_LITELLM_KEY="$LITELLM_EDGE_KEY" \
+          AETHERGATE_TEST_LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" AETHERGATE_TEST_MODELDOCK_URL=http://mockllm:18000/modeldock/v1 \
           AETHERGATE_TEST_MOCK_URL=http://127.0.0.1:18000 go test -count=1 -v ./apps/edge/... 2>&1 | tee "$RUNNER_TEMP/tests.txt"
       - name: The edge key can only chat
         run: |
@@ -93,7 +94,15 @@ jobs:
         run: |
           set -a; source deploy/compose/core/.env; set +a
           AETHERGATE_SMOKE_API_URL=http://127.0.0.1:8080 AETHERGATE_SMOKE_EDGE_URL=http://127.0.0.1:8090 \
+          AETHERGATE_SMOKE_MODELDOCK_URL=http://mockllm:18000/modeldock/v1 \
           go test -count=1 -v ./tests/smoke/ 2>&1 | tee "$RUNNER_TEMP/tests.txt"
+      - name: The ModelDock key is in no log and no database
+        working-directory: deploy/compose/core
+        run: |
+          docker compose logs --no-color > "$RUNNER_TEMP/key.txt" 2>&1
+          docker compose exec -T postgres pg_dumpall -U postgres >> "$RUNNER_TEMP/key.txt"
+          grep -q modeldock_connection "$RUNNER_TEMP/key.txt"
+          ! grep -n mock-modeldock-key "$RUNNER_TEMP/key.txt"
       - name: Operator scripts
         working-directory: deploy/compose/core
         run: |

@@ -28,6 +28,7 @@ UI_PASSWORD="$(openssl rand -hex 24)"
 LITELLM_EDGE_KEY="sk-edge-$(openssl rand -hex 32)"
 AETHERGATE_ADMIN_TOKEN="$(openssl rand -hex 32)"
 AETHERGATE_AUTH_KEY="$(openssl rand -hex 32)"
+AETHERGATE_VAULT_KEK="$(openssl rand -base64 32)"
 
 cat > .env <<EOF
 TZ=Asia/Shanghai
@@ -82,6 +83,10 @@ AETHERGATE_ADMIN_TOKEN=${AETHERGATE_ADMIN_TOKEN}
 # Encrypts the authenticator secrets of all accounts (openssl rand -hex 32).
 # Back it up: with a new key everybody must set up their authenticator again.
 AETHERGATE_AUTH_KEY=${AETHERGATE_AUTH_KEY}
+# Encrypts the ModelDock key and the Vault (openssl rand -base64 32).
+# Back it up: with a new key the ModelDock key must be entered again and the
+# Vault cannot be read.
+AETHERGATE_VAULT_KEK=${AETHERGATE_VAULT_KEK}
 API_BIND_IP=127.0.0.1
 API_HOST_PORT=8080
 

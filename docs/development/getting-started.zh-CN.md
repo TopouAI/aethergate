@@ -22,7 +22,9 @@ npm install
 npm run local
 ```
 
-只需要 Node.js 和 Go，不需要 Docker。这条命令会在本机启动 PostgreSQL 17、API 和 Console，创建一个平台管理员、一个财务账号和两家示例客户，并把各账号的一次性设密码链接写到 `tmp/local/password-links.txt`。打开 `http://localhost:3000` 即可。按 Ctrl+C 停止；数据保留在 `tmp/local`，删除这个文件夹就能重新开始。
+只需要 Node.js 和 Go，不需要 Docker。这条命令会在本机启动 PostgreSQL 17、API、接入层和 Console，创建一个平台管理员、一个财务账号和两家示例客户，并把各账号的一次性设密码链接写到 `tmp/local/password-links.txt`。打开 `http://localhost:3000` 即可。按 Ctrl+C 停止；数据保留在 `tmp/local`，删除这个文件夹就能重新开始。
+
+LiteLLM、自有推理引擎和 [ModelDock](../architecture/modeldock.md) 由一个很小的模拟服务代替，所以不需要任何真实 Key。在 **ModelDock** 页面填入命令行打印的地址和 Key，上架一个模型，再为它新建一个 API Key，就能调用接入层 `http://127.0.0.1:8090/v1`。
 
 `npm run local -- --db-only` 会另外启动一个给 Go 测试用的空数据库，并打印需要设置的 `AETHERGATE_TEST_DATABASE_URL`。不设置这个变量时，数据库测试会被跳过。
 
@@ -152,9 +154,9 @@ API 还提供企业、API Key、工作空间、项目、账号、模型、提供
 | `AETHERGATE_ADMIN_TOKEN` | 可选，供脚本使用的 Bearer 令牌。人员应使用账号登录。 |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer 连接串。留空则使用内存开发存储。 |
 | `AETHERGATE_AUTO_MIGRATE` | 只在可控的开发环境中设为 `true`，用于启动时自动迁移。优先使用显式的 `migrate` 命令。 |
-| `AETHERGATE_VAULT_KEK` | 持久化 Vault 写入所需：标准 Base64 编码、恰好 32 字节随机值，每个环境独立生成。不要暴露给 Console，也不要提交到仓库。 |
+| `AETHERGATE_VAULT_KEK` | 保存 ModelDock 的 Key 和持久化 Vault 写入所需：标准 Base64 编码、恰好 32 字节随机值，每个环境独立生成。不要暴露给 Console，也不要提交到仓库。 |
 | `LITELLM_BASE_URL` | LiteLLM 的内部绝对 HTTP(S) 地址，比如通过隧道或本地 Stack 访问时用 `http://127.0.0.1:4000`。 |
-| `LITELLM_MASTER_KEY` | 可选的服务端专用 Bearer 凭据，用于 LiteLLM 健康探测。不要通过 `NEXT_PUBLIC_*`、日志或 Git 暴露。 |
+| `LITELLM_MASTER_KEY` | 服务端专用 Bearer 凭据，用于 LiteLLM 健康探测和写入 ModelDock 设置。不要通过 `NEXT_PUBLIC_*`、日志或 Git 暴露。 |
 
 浏览器只访问 Console，再由 Console 服务端转发给 API。API 地址配置在 `apps/console/.env` 中：
 

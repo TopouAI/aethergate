@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/topoai/aethergate/internal/ledger"
+	"github.com/topoai/aethergate/tools/mockllm/mock"
 )
 
 const modelID = "self-hosted-model"
@@ -46,41 +47,72 @@ func send(t *testing.T, method, url, token string, body any) (int, []byte) {
 	return response.StatusCode, data
 }
 
-func TestStack(t *testing.T) {
-	api, edge := os.Getenv("AETHERGATE_SMOKE_API_URL"), os.Getenv("AETHERGATE_SMOKE_EDGE_URL")
-	admin := os.Getenv("AETHERGATE_ADMIN_TOKEN")
-	if api == "" {
-		t.Skip("AETHERGATE_SMOKE_API_URL is not set")
+// operate calls the API as the operator and requires success.
+func operate(t *testing.T, method, path string, body, into any) {
+	t.Helper()
+	status, data := send(t, method, os.Getenv("AETHERGATE_SMOKE_API_URL")+"/api/v1/"+path, os.Getenv("AETHERGATE_ADMIN_TOKEN"), body)
+	if status >= 300 {
+		t.Fatalf("%s %s: %d %s", method, path, status, data)
 	}
-	post := func(path string, body, into any) {
-		t.Helper()
-		status, data := send(t, http.MethodPost, api+"/api/v1/"+path, admin, body)
-		if status >= 300 {
-			t.Fatalf("POST %s: %d %s", path, status, data)
-		}
-		if into != nil {
-			if err := json.Unmarshal(data, into); err != nil {
-				t.Fatal(err)
-			}
+	if into != nil {
+		if err := json.Unmarshal(data, into); err != nil {
+			t.Fatal(err)
 		}
 	}
+}
+
+func post(t *testing.T, path string, body, into any) {
+	t.Helper()
+	operate(t, http.MethodPost, path, body, into)
+}
+
+// customer creates a customer whose key may use these models.
+func customer(t *testing.T, models ...string) (organizationID, key string) {
+	t.Helper()
 	suffix := strings.ToLower(ledger.NewID(""))[:8]
 	var organization struct{ Data struct{ ID string } }
-	post("organizations", map[string]string{"name": "Smoke " + suffix, "slug": "smoke-" + suffix, "plan": "Evaluation", "region": "cn-east", "owner": "smoke@example.test"}, &organization)
-	post("models", map[string]any{"id": modelID, "provider": "self-hosted", "displayName": "Self-hosted model", "status": "active", "contextWindow": 128000, "maxOutputTokens": 8192, "regions": []string{"cn"}}, nil)
-	var key struct{ Secret string }
-	post("api-keys", map[string]any{"organizationId": organization.Data.ID, "name": "smoke", "project": "Smoke", "models": []string{modelID}, "rpm": 5000, "tpm": 10000000, "createdBy": "smoke@example.test"}, &key)
-	post("billing/prices", map[string]any{"modelId": modelID, "inputMicrosPerMillion": 2_000_000, "cachedInputMicrosPerMillion": 500_000, "outputMicrosPerMillion": 8_000_000}, nil)
+	post(t, "organizations", map[string]string{"name": "Smoke " + suffix, "slug": "smoke-" + suffix, "plan": "Evaluation", "region": "cn-east", "owner": "smoke@example.test"}, &organization)
+	var created struct{ Secret string }
+	post(t, "api-keys", map[string]any{"organizationId": organization.Data.ID, "name": "smoke", "project": "Smoke", "models": models, "rpm": 5000, "tpm": 10000000, "createdBy": "smoke@example.test"}, &created)
+	return organization.Data.ID, created.Secret
+}
 
+func topUp(t *testing.T, organizationID string, amount int64) {
+	t.Helper()
+	post(t, "billing/entries", map[string]any{"organizationId": organizationID, "kind": "topup", "amountMicros": amount, "idempotencyKey": "smoke-topup"}, nil)
+}
+
+func setPrice(t *testing.T, model string) {
+	t.Helper()
+	post(t, "billing/prices", map[string]any{"modelId": model, "inputMicrosPerMillion": 2_000_000, "cachedInputMicrosPerMillion": 500_000, "outputMicrosPerMillion": 8_000_000}, nil)
+}
+
+func sellOwnModel(t *testing.T) {
+	t.Helper()
+	post(t, "models", map[string]any{"id": modelID, "provider": "self-hosted", "displayName": "Self-hosted model", "status": "active", "contextWindow": 128000, "maxOutputTokens": 8192, "regions": []string{"cn"}}, nil)
+	setPrice(t, modelID)
+}
+
+func ask(t *testing.T, key, model, content string, stream bool) (int, []byte) {
+	t.Helper()
+	return send(t, http.MethodPost, os.Getenv("AETHERGATE_SMOKE_EDGE_URL")+"/v1/chat/completions", key, map[string]any{"model": model, "stream": stream, "max_tokens": 200,
+		"messages": []map[string]string{{"role": "user", "content": content}}})
+}
+
+func TestStack(t *testing.T) {
+	if os.Getenv("AETHERGATE_SMOKE_API_URL") == "" {
+		t.Skip("AETHERGATE_SMOKE_API_URL is not set")
+	}
+	sellOwnModel(t)
+	organizationID, key := customer(t, modelID)
 	chat := func(content string, stream bool) (int, []byte) {
-		return send(t, http.MethodPost, edge+"/v1/chat/completions", key.Secret, map[string]any{"model": modelID, "stream": stream, "max_tokens": 200,
-			"messages": []map[string]string{{"role": "user", "content": content}}})
+		return ask(t, key, modelID, content, stream)
 	}
 	if status, body := chat("before any top-up", false); status != http.StatusPaymentRequired {
 		t.Fatalf("a customer without balance got %d %s", status, body)
 	}
 	const topup = 100_000_000
-	post("billing/entries", map[string]any{"organizationId": organization.Data.ID, "kind": "topup", "amountMicros": topup, "idempotencyKey": "smoke-topup"}, nil)
+	topUp(t, organizationID, topup)
 	if status, body := chat("hello [cached]", false); status != 200 || !bytes.Contains(body, []byte("choices")) {
 		t.Fatalf("plain call: %d %s", status, body)
 	}
@@ -117,15 +149,12 @@ func TestStack(t *testing.T) {
 	var entries struct{ Data []ledger.Entry }
 	get := func(path string, into any) {
 		t.Helper()
-		status, data := send(t, http.MethodGet, api+"/api/v1/billing/"+path, admin, nil)
-		if status != 200 || json.Unmarshal(data, into) != nil {
-			t.Fatalf("GET %s: %d %s", path, status, data)
-		}
+		operate(t, http.MethodGet, "billing/"+path, nil, into)
 	}
 	// The answer reaches the customer just before settlement commits.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		get(fmt.Sprintf("requests?organizationId=%s&status=reserved", organization.Data.ID), &requests)
+		get(fmt.Sprintf("requests?organizationId=%s&status=reserved", organizationID), &requests)
 		if len(requests.Data) == 0 {
 			break
 		}
@@ -135,8 +164,8 @@ func TestStack(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	get("accounts", &accounts)
-	get("requests?limit=500&organizationId="+organization.Data.ID, &requests)
-	get("entries?limit=500&organizationId="+organization.Data.ID, &entries)
+	get("requests?limit=500&organizationId="+organizationID, &requests)
+	get("entries?limit=500&organizationId="+organizationID, &entries)
 	var charged, posted int64
 	byStatus := map[string]int{}
 	for _, request := range requests.Data {
@@ -150,7 +179,7 @@ func TestStack(t *testing.T) {
 		t.Fatalf("unexpected outcomes %v", byStatus)
 	}
 	for _, account := range accounts.Data {
-		if account.OrganizationID == organization.Data.ID {
+		if account.OrganizationID == organizationID {
 			if account.HeldMicros != 0 || account.BalanceMicros != topup-charged || account.BalanceMicros != posted {
 				t.Fatalf("account %+v, charged %d, entries sum %d", account, charged, posted)
 			}
@@ -158,4 +187,48 @@ func TestStack(t *testing.T) {
 		}
 	}
 	t.Fatal("the account is missing")
+}
+
+// TestModelDock replaces the stack's ModelDock connection with the pretend one
+// in tools/mockllm, at the address where LiteLLM and the API can reach it.
+func TestModelDock(t *testing.T) {
+	address := os.Getenv("AETHERGATE_SMOKE_MODELDOCK_URL")
+	if address == "" {
+		t.Skip("AETHERGATE_SMOKE_MODELDOCK_URL is not set")
+	}
+	var saved json.RawMessage
+	operate(t, http.MethodPut, "modeldock", map[string]string{"baseUrl": address, "key": mock.ModelDockKey}, &saved)
+	if bytes.Contains(saved, []byte(mock.ModelDockKey)) {
+		t.Fatalf("the answer shows the key: %s", saved)
+	}
+	model := "smoke-" + strings.ToLower(ledger.NewID(""))[:8]
+	operate(t, http.MethodPut, "modeldock/models", map[string]any{"id": model, "name": "vendor/mock-large", "provider": "Vendor", "contextWindow": 128000, "maxOutputTokens": 8192}, nil)
+	setPrice(t, model)
+	sellOwnModel(t)
+	var tested struct {
+		Data struct{ OK, ReportsUsage bool }
+	}
+	post(t, "modeldock/models/test", map[string]string{"id": model}, &tested)
+	if !tested.Data.OK || !tested.Data.ReportsUsage {
+		t.Fatalf("model test: %+v", tested.Data)
+	}
+
+	organizationID, key := customer(t, model, modelID)
+	topUp(t, organizationID, 10_000_000)
+	expect := func(name string, status int) {
+		t.Helper()
+		for _, stream := range []bool{false, true} {
+			if got, body := ask(t, key, name, "hello [tokens=20]", stream); got != status || bytes.Contains(body, []byte("vendor/mock-large")) {
+				t.Fatalf("%s, stream %v: %d %s", name, stream, got, body)
+			}
+		}
+	}
+	expect(model, http.StatusOK)
+	post(t, "modeldock/disable", nil, nil)
+	expect(model, http.StatusServiceUnavailable)
+	expect(modelID, http.StatusOK)
+	post(t, "modeldock/enable", nil, nil)
+	expect(model, http.StatusOK)
+	post(t, "modeldock/models/remove", map[string]string{"id": model}, nil)
+	expect(model, http.StatusNotFound)
 }
