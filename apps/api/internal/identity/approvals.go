@@ -163,10 +163,10 @@ func (s *Service) FinishRequest(ctx context.Context, id string, succeeded bool, 
 	return s.Request(ctx, id)
 }
 
-// dropRequests rejects what revoked AI tools still wait for.
-func dropRequests(ctx context.Context, tx pgx.Tx, actor string) error {
+// dropRequests rejects what these AI tools still wait for.
+func dropRequests(ctx context.Context, tx pgx.Tx, actor string, agentIDs []string) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE agent_requests SET status = 'rejected', decided_at = now(), decided_by = $1, result = 'The AI was disconnected.'
-		WHERE status = 'pending' AND agent_id IN (SELECT id FROM agent_tokens WHERE revoked_at IS NOT NULL)`, actor)
+		WHERE status = 'pending' AND agent_id = ANY($2)`, actor, agentIDs)
 	return err
 }

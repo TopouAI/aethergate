@@ -298,7 +298,8 @@ func (s *Service) Agents(ctx context.Context, actor Principal) ([]Agent, error) 
 	return agents, err
 }
 
-// RevokeAgent ends a credential at once. An AI may end its own.
+// RevokeAgent ends a credential at once, and what the AI has asked for. An AI
+// may end its own credential; its requests then stay for people to decide.
 func (s *Service) RevokeAgent(ctx context.Context, actor Principal, id, ip string) (Agent, error) {
 	var agent Agent
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -317,8 +318,10 @@ func (s *Service) RevokeAgent(ctx context.Context, actor Principal, id, ip strin
 			if err := record(ctx, tx, "ai_revoked", "success", actor.Email, id, ip); err != nil {
 				return err
 			}
-			if err := dropRequests(ctx, tx, actor.Email); err != nil {
-				return err
+			if actor.UserID != id {
+				if err := dropRequests(ctx, tx, actor.Email, []string{id}); err != nil {
+					return err
+				}
 			}
 		}
 		agent, err = loadAgent(ctx, tx, id)
@@ -330,9 +333,13 @@ func (s *Service) RevokeAgent(ctx context.Context, actor Principal, id, ip strin
 // revokeAgentsOf ends every AI that a person connected. It goes together with
 // ending that person's sessions.
 func revokeAgentsOf(ctx context.Context, tx pgx.Tx, userID, actor string) error {
-	tag, err := tx.Exec(ctx, `UPDATE agent_tokens SET revoked_at = now(), revoked_by = $2 WHERE owner_id = $1 AND revoked_at IS NULL`, userID, actor)
-	if err != nil || tag.RowsAffected() == 0 {
+	rows, err := tx.Query(ctx, `UPDATE agent_tokens SET revoked_at = now(), revoked_by = $2 WHERE owner_id = $1 AND revoked_at IS NULL RETURNING id`, userID, actor)
+	if err != nil {
 		return err
 	}
-	return dropRequests(ctx, tx, actor)
+	ended, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(ended) == 0 {
+		return err
+	}
+	return dropRequests(ctx, tx, actor, ended)
 }
