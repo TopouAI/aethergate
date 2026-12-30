@@ -34,9 +34,9 @@ The server listens on `127.0.0.1:8080` by default. Override it with `AETHERGATE_
 | `AETHERGATE_ADMIN_TOKEN` | Optional bearer token for scripts. Acts as a platform administrator; writes also need `X-AetherGate-Actor`. |
 | `AETHERGATE_DATABASE_URL` | PostgreSQL/PgBouncer connection string. Empty selects the in-memory development repository. |
 | `AETHERGATE_AUTO_MIGRATE` | Set to `true` only in controlled development environments to migrate at startup. Prefer the explicit migrate command. |
-| `AETHERGATE_VAULT_KEK` | Required for persistent Vault writes: standard Base64 encoding of exactly 32 random bytes. Never expose it to the Console or commit it. |
+| `AETHERGATE_VAULT_KEK` | Required for the ModelDock key and persistent Vault writes: standard Base64 encoding of exactly 32 random bytes. Never expose it to the Console or commit it. |
 | `LITELLM_BASE_URL` | Internal absolute HTTP(S) URL for LiteLLM, normally `http://litellm:4000` in Compose. Credentials, query strings, and fragments are rejected. |
-| `LITELLM_MASTER_KEY` | Optional server-only bearer credential for LiteLLM health probes. Never expose it through `NEXT_PUBLIC_*`, logs, API responses, or Git. |
+| `LITELLM_MASTER_KEY` | Server-only bearer credential for LiteLLM health probes and the ModelDock settings. Never expose it through `NEXT_PUBLIC_*`, logs, API responses, or Git. |
 
 pgx is configured without connection-local prepared statement assumptions so the runtime is compatible with PgBouncer transaction pooling.
 
@@ -72,6 +72,11 @@ Enterprise control plane:
 - `GET|POST /api/v1/workspaces`
 - `GET|POST /api/v1/projects`
 - `GET|POST /api/v1/models`
+- `GET|PUT /api/v1/modeldock`
+- `POST /api/v1/modeldock/{test|enable|disable}`
+- `GET /api/v1/modeldock/offers`
+- `PUT /api/v1/modeldock/models`
+- `POST /api/v1/modeldock/models/{test|remove}`
 - `GET|POST /api/v1/providers`
 - `GET|POST /api/v1/routing-policies`
 - `POST /api/v1/routing-policies/{policyID}/activate`
@@ -136,6 +141,8 @@ Audit events are tenant-scoped append-only records linked by a SHA-256 forward h
 
 Vault creation and rotation use a fresh 256-bit data-encryption key per version, AES-256-GCM authenticated encryption, and a separately GCM-wrapped data key under `AETHERGATE_VAULT_KEK`. Tenant, secret ID, and version are authenticated additional data. Public HTTP responses contain only masked metadata; plaintext resolution is an internal Go service boundary requiring actor/workload/purpose/request context and append-only access evidence. Persistent writes fail closed when the KEK is absent or invalid. The current `env-v1` KEK is a single-key boundary: do not replace it until a reviewed key-ring rewrap procedure exists.
 
+[ModelDock](../../docs/architecture/modeldock.md) is the only outside upstream. Its key uses the same envelope encryption, bound to the ModelDock address, and goes to LiteLLM through its supported model-management routes. The connection itself is checked from this process, without following redirects.
+
 LiteLLM diagnostics read sanitized server configuration and probe only `/health/liveliness` and `/health/readiness`. The Go server attaches the optional bearer key, rejects redirects, bounds discarded response bodies, and returns only status, latency, and normalized error evidence. The control plane never reads or mutates LiteLLM internal database tables. A successful diagnostic is not evidence that streaming, cancellation, virtual keys, routing, usage attribution, or provider failure behavior has passed real-stack integration testing.
 
 ## Migrations and owned data
@@ -145,6 +152,7 @@ Migrations live under [`internal/storage/postgres/migrations`](./internal/storag
 - organizations, workspaces, projects, and members;
 - system roles and scoped role bindings;
 - model catalog and model capabilities;
+- the ModelDock connection, and which models run there;
 - API-key metadata and allowed-model relations;
 - provider registry, active-probe queue, observed-health events, maintenance state, and routing eligibility;
 - routing policies and provider targets;

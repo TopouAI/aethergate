@@ -127,6 +127,11 @@ type Model struct {
 	Provider        string
 	ContextWindow   int64
 	MaxOutputTokens int64
+	// ModelDock is ModelDock's own name for the model. Empty means that the
+	// model runs on our own engine and its requests stay on our servers.
+	ModelDock string
+	// Paused is set while ModelDock is turned off or not connected.
+	Paused bool
 }
 
 type ReserveInput struct {

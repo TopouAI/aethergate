@@ -5,6 +5,7 @@ The OpenAPI contracts describe currently implemented Go HTTP behavior:
 - [`aethergate.yaml`](./aethergate.yaml) covers system health and observability bootstrap endpoints.
 - [`enterprise.yaml`](./enterprise.yaml) covers organization and API-key lifecycle endpoints.
 - [`foundation.yaml`](./foundation.yaml) covers workspace, project, member, and model catalog lifecycle endpoints.
+- [`modeldock.yaml`](./modeldock.yaml) covers the ModelDock connection, its write-only key, switching it on and off, and the models sold from it.
 - [`providers.yaml`](./providers.yaml) covers non-secret provider registry, probe queueing, active/passive health evidence, maintenance windows, and routing eligibility.
 - [`routing.yaml`](./routing.yaml) covers routing-policy authoring, targets, and health-gated activation.
 - [`rate-limits.yaml`](./rate-limits.yaml) covers hierarchical rule lifecycle and deterministic dry-run decisions.

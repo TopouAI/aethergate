@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: AetherGate ModelDock API
+  version: 0.1.0
+  description: >-
+    Connects the platform to ModelDock, the only outside system that may answer customer requests.
+    Platform administrators only. No answer ever contains ModelDock's key.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: ModelDock
+paths:
+  /api/v1/modeldock:
+    get:
+      operationId: getModelDock
+      tags: [ModelDock]
+      summary: Read the connection and the models that are for sale
+      responses:
+        "200":
+          description: The connection is null until ModelDock is connected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [connection, models]
+                    properties:
+                      connection: { oneOf: [{ $ref: "#/components/schemas/Connection" }, { type: "null" }] }
+                      models:
+                        type: array
+                        items: { $ref: "#/components/schemas/Model" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: saveModelDock
+      tags: [ModelDock]
+      summary: Check an address and key, then use them from the next request on
+      description: >-
+        ModelDock must answer GET /models first. If anything fails the previous connection stays. The key is
+        required every time, so a stored key is never sent to a newly typed address. A new connection is
+        switched on; a changed one stays on or off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [baseUrl, key]
+              properties:
+                baseUrl: { type: string, format: uri, examples: ["https://modeldock.example.com/v1"] }
+                key: { type: string, writeOnly: true, maxLength: 4096 }
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/test:
+    post:
+      operationId: testModelDock
+      tags: [ModelDock]
+      summary: Ask ModelDock for its models with the saved key and repeat the settings to LiteLLM
+      responses:
+        "200":
+          description: The test ran. Read lastCheck.ok for its result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectionResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/enable:
+    post:
+      operationId: enableModelDock
+      tags: [ModelDock]
+      summary: Test the connection and, if it works, serve its models again
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/disable:
+    post:
+      operationId: disableModelDock
+      tags: [ModelDock]
+      summary: Stop all ModelDock models at once
+      description: Customers get 503 before any money is held. Works while ModelDock or LiteLLM is down.
+      responses:
+        "200": { $ref: "#/components/responses/Connection" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/offers:
+    get:
+      operationId: listModelDockOffers
+      tags: [ModelDock]
+      summary: Ask ModelDock which models the saved key may use
+      responses:
+        "200":
+          description: ModelDock's own model names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name: { type: string }
+                        provider: { type: string, description: The maker, if ModelDock names one. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/models:
+    put:
+      operationId: setModelDockModel
+      tags: [ModelDock]
+      summary: Put a model up for sale or change it
+      description: The price is a separate call to POST /api/v1/billing/prices. Without a price nobody can use the model.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Model"
+                - type: object
+                  properties:
+                    move:
+                      type: boolean
+                      default: false
+                      description: Confirms that a model of this name was for sale without ModelDock so far and that its requests shall leave our servers from now on. Without it such a request fails with 409.
+      responses:
+        "200":
+          description: The saved model.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Model" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/models/test:
+    post:
+      operationId: testModelDockModel
+      tags: [ModelDock]
+      summary: Send two small real requests, one through LiteLLM and one streamed straight to ModelDock
+      description: The second one shows whether streamed answers carry token counts, which LiteLLM would hide.
+      requestBody: { $ref: "#/components/requestBodies/ModelID" }
+      responses:
+        "200":
+          description: The test ran. Read ok for its result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ok, message, latencyMs, reportsUsage]
+                    properties:
+                      ok: { type: boolean }
+                      message: { type: string }
+                      latencyMs: { type: integer, minimum: 0 }
+                      reportsUsage: { type: boolean, description: False when streamed answers carry no token counts. Customers would then be billed by an estimate. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/modeldock/models/remove:
+    post:
+      operationId: removeModelDockModel
+      tags: [ModelDock]
+      summary: Stop selling a model
+      description: Its history and prices stay. The name can later be used for our own engine.
+      requestBody: { $ref: "#/components/requestBodies/ModelID" }
+      responses:
+        "200":
+          description: The removed model's name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ModelID" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  requestBodies:
+    ModelID:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ModelID" }
+  responses:
+    Connection:
+      description: The connection after the change.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ConnectionResponse" }
+    Error:
+      description: >-
+        404 model_not_found; 409 modeldock_not_connected or model_on_own_engine; 422 invalid_input or
+        modeldock_<problem> with the reason ModelDock or LiteLLM could not be used; 503 without PostgreSQL.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+  schemas:
+    ConnectionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Connection" }
+    Connection:
+      type: object
+      description: The key is intentionally not part of this schema.
+      required: [baseUrl, enabled, keySavedAt, lastCheck, updatedBy, updatedAt]
+      properties:
+        baseUrl: { type: string, format: uri }
+        enabled: { type: boolean }
+        keySavedAt: { type: string, format: date-time }
+        lastCheck:
+          type: object
+          required: [ok, problem, message, latencyMs, modelCount, checkedAt]
+          properties:
+            ok: { type: boolean }
+            problem:
+              type: string
+              enum: ["", timeout, unreachable, certificate, redirected, key_refused, no_model_list, unavailable, vault_key_missing, key_unreadable, litellm_not_configured, litellm_unavailable]
+            message: { type: string }
+            latencyMs: { type: integer, minimum: 0 }
+            modelCount: { type: integer, minimum: 0 }
+            checkedAt: { type: string, format: date-time }
+        updatedBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+    ModelID:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+    Model:
+      type: object
+      required: [id, name, provider, contextWindow, maxOutputTokens]
+      properties:
+        id: { type: string, maxLength: 200, description: The name customers use. }
+        name: { type: string, maxLength: 200, description: ModelDock's name for the model. }
+        provider: { type: string, maxLength: 200, description: The maker, shown to customers. }
+        contextWindow: { type: integer, minimum: 1, maximum: 100000000 }
+        maxOutputTokens: { type: integer, minimum: 1 }

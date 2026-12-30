@@ -246,6 +246,7 @@ components:
           type: array
           items: { type: string }
         createdAt: { type: string, format: date-time }
+        modelDockModel: { type: string, description: ModelDock's name for a model that runs there. Absent for our own engine. }
     UpsertModelRequest:
       type: object
       required: [id, provider, displayName, status, contextWindow, maxOutputTokens, inputPricePerMillion, outputPricePerMillion, supportsTools, supportsVision, supportsJson, regions]

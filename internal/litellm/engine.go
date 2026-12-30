@@ -28,7 +28,8 @@ type Usage struct{ Input, CachedInput, Output, Reasoning int64 }
 // Call is one chat completion. Fields holds already validated OpenAI fields.
 type Call struct {
 	RequestID string
-	Model     string
+	Model     string // the public name
+	ModelDock string // ModelDock's name for the model, or empty for our own engine
 	Stream    bool
 	Fields    map[string]json.RawMessage
 }
@@ -79,11 +80,18 @@ func (e *Engine) Ready(ctx context.Context) error {
 }
 
 func (e *Engine) send(ctx context.Context, call Call) (*http.Response, error) {
+	model := call.Model
+	if call.ModelDock != "" {
+		model = modelDockPrefix + call.ModelDock
+	} else if strings.HasPrefix(model, modelDockPrefix) {
+		// A model with such a name would silently leave for ModelDock.
+		return nil, &CallError{Code: "reserved_model_name"}
+	}
 	fields := make(map[string]any, len(call.Fields)+5)
 	for name, value := range call.Fields {
 		fields[name] = value
 	}
-	fields["model"] = call.Model
+	fields["model"] = model
 	fields["stream"] = call.Stream
 	// Where a request may run is decided before it gets here, so the engine must
 	// never move it to another model group, such as from self-hosted to external.
