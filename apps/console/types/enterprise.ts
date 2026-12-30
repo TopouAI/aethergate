@@ -21,6 +21,7 @@ export type APIKeyStatus = "active" | "revoked" | "expired";
 
 export type APIKeyRecord = {
   id: string;
+  organizationId?: string;
   name: string;
   prefix: string;
   project: string;
@@ -33,4 +34,6 @@ export type APIKeyRecord = {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+  /** False while nobody has the secret of a key that an AI created. */
+  secretIssued?: boolean;
 };

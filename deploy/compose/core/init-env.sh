@@ -76,6 +76,8 @@ UI_PASSWORD=${UI_PASSWORD}
 LITELLM_EDGE_KEY=${LITELLM_EDGE_KEY}
 EDGE_BIND_IP=127.0.0.1
 EDGE_HOST_PORT=8090
+# Where customers reach the edge, for example https://api.example.com
+AETHERGATE_PUBLIC_EDGE_URL=
 
 # For scripts on this server. It can do everything, so people never use it.
 AETHERGATE_ADMIN_TOKEN=${AETHERGATE_ADMIN_TOKEN}

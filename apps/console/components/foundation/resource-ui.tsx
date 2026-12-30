@@ -54,7 +54,7 @@ export const inputClass = "h-10 w-full rounded-xl border border-veil/8 bg-well/2
 export const selectClass = "h-10 w-full rounded-xl border border-veil/8 bg-panel px-3 text-xs text-slate-300 outline-none focus:border-brand-400/40";
 
 export function StateBadge({ value }: { value: string }) {
-  const style = value === "active" || value === "production" ? "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20" : value === "invited" || value === "preview" || value === "staging" ? "bg-brand-400/10 text-brand-300 ring-brand-400/20" : value === "suspended" || value === "disabled" ? "bg-rose-400/10 text-rose-300 ring-rose-400/20" : "bg-violet-400/10 text-violet-300 ring-violet-400/20";
+  const style = value === "active" || value === "production" || value === "done" ? "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20" : value === "invited" || value === "preview" || value === "staging" ? "bg-brand-400/10 text-brand-300 ring-brand-400/20" : value === "suspended" || value === "disabled" || value === "failed" ? "bg-rose-400/10 text-rose-300 ring-rose-400/20" : "bg-violet-400/10 text-violet-300 ring-violet-400/20";
   return <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-medium capitalize ring-1 ring-inset ${style}`}>{value}</span>;
 }
 

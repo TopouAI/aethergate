@@ -59,7 +59,7 @@ func (r *Repository) GetWebhookEndpoint(ctx context.Context, organizationID, id 
 }
 
 func (r *Repository) CreateWebhookEndpoint(ctx context.Context, endpoint platform.WebhookEndpoint) (platform.WebhookEndpoint, error) {
-	filters, err := json.Marshal(endpoint.PropertyFilters)
+	filters, err := encodeJSON(endpoint.PropertyFilters)
 	if err != nil {
 		return platform.WebhookEndpoint{}, fmt.Errorf("marshal webhook filters: %w", err)
 	}

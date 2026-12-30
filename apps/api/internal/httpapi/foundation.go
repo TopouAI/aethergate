@@ -42,7 +42,7 @@ func (h *foundationHandler) createWorkspace(w http.ResponseWriter, r *http.Reque
 	}
 	item, err := h.service.CreateWorkspace(r.Context(), input)
 	if err != nil {
-		writePlatformError(w, err, "workspace_create_failed", "The workspace could not be created.")
+		writePlatformError(w, err, "workspace_create_failed", notCreated(err, "workspace", "organization"))
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"data": item, "meta": map[string]string{"source": h.source}})
@@ -65,7 +65,7 @@ func (h *foundationHandler) createProject(w http.ResponseWriter, r *http.Request
 	}
 	item, err := h.service.CreateProject(r.Context(), input)
 	if err != nil {
-		writePlatformError(w, err, "project_create_failed", "The project could not be created.")
+		writePlatformError(w, err, "project_create_failed", notCreated(err, "project", "workspace"))
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"data": item, "meta": map[string]string{"source": h.source}})
@@ -77,7 +77,36 @@ func (h *foundationHandler) listModels(w http.ResponseWriter, r *http.Request) {
 		writePlatformError(w, err, "models_unavailable", "Models could not be loaded.")
 		return
 	}
+	if principalFrom(r.Context()).Role.IsCustomer() {
+		writeJSON(w, http.StatusOK, listPayload(offeredModels(items), h.source))
+		return
+	}
 	writeJSON(w, http.StatusOK, listPayload(items, h.source))
+}
+
+// offeredModel is what customers see. The catalog prices are upstream prices;
+// theirs are under /billing/prices.
+type offeredModel struct {
+	ID              string `json:"id"`
+	DisplayName     string `json:"displayName"`
+	Provider        string `json:"provider"`
+	Status          string `json:"status"`
+	ContextWindow   int    `json:"contextWindow"`
+	MaxOutputTokens int    `json:"maxOutputTokens"`
+	SupportsTools   bool   `json:"supportsTools"`
+	SupportsVision  bool   `json:"supportsVision"`
+	SupportsJSON    bool   `json:"supportsJson"`
+}
+
+func offeredModels(models []platform.Model) []offeredModel {
+	offered := []offeredModel{}
+	for _, model := range models {
+		if model.Status == "active" || model.Status == "preview" { // the edge refuses the others
+			offered = append(offered, offeredModel{model.ID, model.DisplayName, model.Provider, model.Status, model.ContextWindow, model.MaxOutputTokens,
+				model.SupportsTools, model.SupportsVision, model.SupportsJSON})
+		}
+	}
+	return offered
 }
 
 func (h *foundationHandler) upsertModel(w http.ResponseWriter, r *http.Request) {

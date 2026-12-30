@@ -11,13 +11,13 @@ import (
 )
 
 const auditSelect = `id,organization_id,actor_id,actor_email,action,resource_type,resource_id,outcome,risk_level,source,
-	COALESCE(reason,''),COALESCE(request_id,''),COALESCE(ip_address::text,''),COALESCE(user_agent,''),
+	COALESCE(reason,''),COALESCE(request_id,''),COALESCE(host(ip_address),''),COALESCE(user_agent,''),
 	COALESCE(before_state,'{}'::jsonb),COALESCE(after_state,'{}'::jsonb),previous_hash,integrity_hash,created_at`
 
 func (r *Repository) ListAuditEvents(ctx context.Context, filter platform.AuditFilter) ([]platform.AuditEvent, error) {
 	rows, err := r.pool.Query(ctx, `SELECT `+auditSelect+`
 		FROM audit_events
-		WHERE organization_id=$1
+		WHERE ($1='' OR organization_id=$1)
 		  AND ($2='' OR lower(actor_email) LIKE '%'||lower($2)||'%' OR lower(actor_id) LIKE '%'||lower($2)||'%')
 		  AND ($3='' OR $3='all' OR action=$3)
 		  AND ($4='' OR $4='all' OR resource_type=$4)
@@ -27,8 +27,9 @@ func (r *Repository) ListAuditEvents(ctx context.Context, filter platform.AuditF
 		  AND ($8::timestamptz IS NULL OR created_at >= $8)
 		  AND ($9::timestamptz IS NULL OR created_at <= $9)
 		  AND ($10='' OR lower(actor_email||' '||action||' '||resource_type||' '||resource_id||' '||COALESCE(reason,'')||' '||COALESCE(request_id,'')) LIKE '%'||lower($10)||'%')
-		ORDER BY created_at DESC`, filter.OrganizationID, filter.Actor, filter.Action, filter.ResourceType,
-		filter.ResourceID, filter.Outcome, filter.RiskLevel, filter.StartAt, filter.EndAt, filter.Query)
+		  AND ($11='' OR source=$11)
+		ORDER BY created_at DESC,id DESC LIMIT NULLIF($12,0)`, filter.OrganizationID, filter.Actor, filter.Action, filter.ResourceType,
+		filter.ResourceID, filter.Outcome, filter.RiskLevel, filter.StartAt, filter.EndAt, filter.Query, filter.Source, filter.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("list audit events: %w", err)
 	}
@@ -46,7 +47,11 @@ func (r *Repository) ListAuditEvents(ctx context.Context, filter platform.AuditF
 
 func (r *Repository) LatestAuditHash(ctx context.Context, organizationID string) (string, error) {
 	var hash string
-	err := r.pool.QueryRow(ctx, `SELECT integrity_hash FROM audit_events WHERE organization_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, organizationID).Scan(&hash)
+	// The end of the chain is the event that no other one links to. The time only
+	// makes the search fast: a clock that was set back must not end the chain.
+	err := r.pool.QueryRow(ctx, `SELECT integrity_hash FROM audit_events e WHERE organization_id=$1
+		AND NOT EXISTS (SELECT 1 FROM audit_events n WHERE n.organization_id=$1 AND n.previous_hash=e.integrity_hash)
+		ORDER BY created_at DESC,id DESC LIMIT 1`, organizationID).Scan(&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", platform.ErrNotFound
 	}
@@ -54,11 +59,11 @@ func (r *Repository) LatestAuditHash(ctx context.Context, organizationID string)
 }
 
 func (r *Repository) AppendAuditEvent(ctx context.Context, event platform.AuditEvent) (platform.AuditEvent, error) {
-	beforeState, err := json.Marshal(event.BeforeState)
+	beforeState, err := encodeJSON(event.BeforeState)
 	if err != nil {
 		return platform.AuditEvent{}, fmt.Errorf("marshal audit before state: %w", err)
 	}
-	afterState, err := json.Marshal(event.AfterState)
+	afterState, err := encodeJSON(event.AfterState)
 	if err != nil {
 		return platform.AuditEvent{}, fmt.Errorf("marshal audit after state: %w", err)
 	}
@@ -136,7 +141,7 @@ func (r *Repository) GetAuditExport(ctx context.Context, organizationID, id stri
 }
 
 func (r *Repository) CreateAuditExport(ctx context.Context, export platform.AuditExport) (platform.AuditExport, error) {
-	filters, err := json.Marshal(export.Filters)
+	filters, err := encodeJSON(export.Filters)
 	if err != nil {
 		return platform.AuditExport{}, fmt.Errorf("marshal audit export filters: %w", err)
 	}

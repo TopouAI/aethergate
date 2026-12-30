@@ -38,7 +38,7 @@ func (r *Repository) GetAlertRule(ctx context.Context, org, id string) (platform
 	return platform.AlertRule{}, platform.ErrNotFound
 }
 func (r *Repository) CreateAlertRule(ctx context.Context, a platform.AlertRule) (platform.AlertRule, error) {
-	raw, _ := json.Marshal(a.Filters)
+	raw, _ := encodeJSON(a.Filters)
 	_, err := r.pool.Exec(ctx, `INSERT INTO alert_rules(id,organization_id,name,status,metric,operator,threshold,window_unit,cooldown_minutes,severity,channels,filters,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, a.ID, a.OrganizationID, a.Name, a.Status, a.Metric, a.Operator, a.Threshold, a.Window, a.CooldownMinutes, a.Severity, a.Channels, raw, a.CreatedAt, a.UpdatedAt)
 	if isForeignKeyViolation(err) {
 		return platform.AlertRule{}, platform.ErrNotFound

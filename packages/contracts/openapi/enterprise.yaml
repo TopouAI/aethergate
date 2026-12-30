@@ -131,6 +131,32 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /api/v1/api-keys/{apiKeyId}/secret:
+    post:
+      operationId: collectAPIKeySecret
+      tags: [API keys]
+      description: Returns the secret of a key that an AI created. Works once per key.
+      parameters:
+        - name: apiKeyId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The key and its secret, with the public address of the edge in `meta.edgeUrl`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateAPIKeyResponse" }
+        "404":
+          description: API key not found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Somebody already collected the secret, or the key is revoked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 components:
   schemas:
     OrganizationStatus:
@@ -182,9 +208,10 @@ components:
       enum: [active, expired, revoked]
     APIKey:
       type: object
-      required: [id, name, prefix, project, status, models, rpm, tpm, spendUsd, createdBy, createdAt]
+      required: [id, organizationId, name, prefix, project, status, models, rpm, tpm, spendUsd, createdBy, createdAt, secretIssued]
       properties:
         id: { type: string }
+        organizationId: { type: string }
         name: { type: string }
         prefix: { type: string, description: Non-secret identification prefix. }
         project: { type: string }
@@ -200,12 +227,14 @@ components:
         createdAt: { type: string, format: date }
         lastUsedAt: { type: [string, "null"], format: date-time }
         expiresAt: { type: [string, "null"], format: date }
+        secretIssued: { type: boolean, description: False while nobody has collected the secret of a key that an AI created. }
     CreateAPIKeyRequest:
       type: object
-      required: [name, project, models]
+      required: [name, models]
       properties:
         name: { type: string, minLength: 1 }
-        project: { type: string, minLength: 1 }
+        projectId: { type: string, description: Required for customers and AI tools. }
+        project: { type: string, minLength: 1, description: Project name. Taken from projectId when that is given. }
         models:
           type: array
           minItems: 1

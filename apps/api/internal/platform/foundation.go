@@ -121,9 +121,9 @@ func (s *FoundationService) CreateWorkspace(ctx context.Context, input CreateWor
 	if !slices.Contains([]string{"development", "staging", "production", "shared"}, input.Environment) {
 		return Workspace{}, &ValidationError{Code: "workspace_environment_invalid", Message: "Workspace environment is invalid."}
 	}
-	slug := normalizeSlug(input.Slug)
-	if slug == "" {
-		slug = normalizeSlug(input.Name)
+	slug, err := chooseSlug(input.Slug, input.Name)
+	if err != nil {
+		return Workspace{}, err
 	}
 	id, err := randomIdentifier("ws_", 9)
 	if err != nil {
@@ -143,15 +143,19 @@ func (s *FoundationService) CreateProject(ctx context.Context, input CreateProje
 	if input.Name == "" || input.WorkspaceID == "" {
 		return Project{}, &ValidationError{Code: "project_scope_required", Message: "Project name and workspace are required."}
 	}
-	if input.Owner == "" {
-		input.Owner = "holden@topoai.dev"
+	if input.Owner == "" { // the contact of the organization answers for it
+		organization, err := s.repository.GetOrganization(ctx, input.OrganizationID)
+		if err != nil {
+			return Project{}, err
+		}
+		input.Owner = organization.Owner
 	}
 	if input.BudgetUSD < 0 {
 		return Project{}, &ValidationError{Code: "project_budget_invalid", Message: "Project budget cannot be negative."}
 	}
-	slug := normalizeSlug(input.Slug)
-	if slug == "" {
-		slug = normalizeSlug(input.Name)
+	slug, err := chooseSlug(input.Slug, input.Name)
+	if err != nil {
+		return Project{}, err
 	}
 	id, err := randomIdentifier("project_", 9)
 	if err != nil {

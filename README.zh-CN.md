@@ -68,7 +68,7 @@ npm install
 npm run local
 ```
 
-一次性设密码链接在 `tmp/local/password-links.txt` 里。
+一次性设密码链接在 `tmp/local/password-links.txt` 里。Claude Code 等 AI 工具可以通过 [`aethergate` 命令行](./docs/usage/ai-cli.zh-CN.md)操作平台。
 
 或者只启动 Console：
 
@@ -120,6 +120,7 @@ aethergate/
 |   |-- console/                 # Next.js、TypeScript、HeroUI v3
 |   |-- edge/                    # Go 客户接入层
 |   |-- api/                     # Go 控制面 API
+|   |-- cli/                     # Go 命令行，供 AI 工具使用
 |   `-- worker/                  # Go 用量事件与后台任务
 |-- packages/
 |   |-- ui/                      # 公共 UI 与 DataGrid 适配边界
@@ -143,6 +144,7 @@ aethergate/
 |   |-- architecture/
 |   |-- development/
 |   |-- deployment/
+|   |-- usage/
 |   `-- roadmap/
 |-- examples/
 |-- scripts/

@@ -22,7 +22,8 @@ type User struct {
 	Role             Role       `json:"role"`
 	OrganizationID   string     `json:"organizationId"`
 	OrganizationName string     `json:"organizationName"`
-	Status           string     `json:"status"` // invited, active or disabled
+	Status           string     `json:"status"`    // invited, active or disabled
+	NeedsLink        bool       `json:"needsLink"` // no password and no link that still works
 	MFA              bool       `json:"mfa"`
 	LastLoginAt      *time.Time `json:"lastLoginAt"`
 	CreatedAt        time.Time  `json:"createdAt"`
@@ -33,18 +34,23 @@ type CreateUserInput struct {
 	DisplayName    string `json:"displayName"`
 	Role           Role   `json:"role"`
 	OrganizationID string `json:"organizationId"`
+
+	// WithoutLink leaves the password link to a person. An AI that got one
+	// could sign in as somebody who may approve its own requests.
+	WithoutLink bool `json:"-"`
 }
 
 const userColumns = `
 	SELECT u.id, u.email, u.display_name, u.role, COALESCE(u.organization_id, ''), COALESCE(o.name, ''),
 	       CASE WHEN u.status = 'active' AND u.password_hash IS NULL THEN 'invited' ELSE u.status END,
+	       u.status = 'active' AND u.password_hash IS NULL AND NOT EXISTS (SELECT 1 FROM user_password_links l WHERE l.user_id = u.id AND l.expires_at > now()),
 	       u.totp_confirmed_at IS NOT NULL, u.last_login_at, u.created_at
 	FROM users u LEFT JOIN organizations o ON o.id = u.organization_id `
 
 func scanUser(row pgx.CollectableRow) (User, error) {
 	var user User
 	err := row.Scan(&user.ID, &user.Email, &user.DisplayName, &user.Role, &user.OrganizationID, &user.OrganizationName,
-		&user.Status, &user.MFA, &user.LastLoginAt, &user.CreatedAt)
+		&user.Status, &user.NeedsLink, &user.MFA, &user.LastLoginAt, &user.CreatedAt)
 	return user, err
 }
 
@@ -64,7 +70,8 @@ func (s *Service) Users(ctx context.Context, actor Principal, organizationID str
 	return pgx.CollectRows(rows, scanUser)
 }
 
-// CreateUser returns the account and the secret of its one-time password link.
+// CreateUser returns the account and the secret of its one-time password link,
+// unless input.WithoutLink.
 func (s *Service) CreateUser(ctx context.Context, actor Principal, input CreateUserInput, ip string) (User, string, error) {
 	if actor.Role.IsCustomer() && input.OrganizationID == "" {
 		input.OrganizationID = actor.OrganizationID
@@ -99,8 +106,10 @@ func (s *Service) CreateUser(ctx context.Context, actor Principal, input CreateU
 			return err
 		}
 		var err error
-		if link, err = createLink(ctx, tx, id); err != nil {
-			return err
+		if !input.WithoutLink {
+			if link, err = createLink(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		if err := record(ctx, tx, "user_created", "success", actor.Email, id, ip); err != nil {
 			return err
@@ -141,8 +150,8 @@ func createLink(ctx context.Context, tx pgx.Tx, userID string) (string, error) {
 	return link, err
 }
 
-// change applies one administrative action to another person's account and
-// signs that person out everywhere.
+// change applies one administrative action to another person's account, signs
+// that person out everywhere and disconnects their AI tools.
 func (s *Service) change(ctx context.Context, actor Principal, userID, event, ip string, apply func(pgx.Tx, User) error) (User, error) {
 	var user User
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -164,6 +173,9 @@ func (s *Service) change(ctx context.Context, actor Principal, userID, event, ip
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1`, userID); err != nil {
+			return err
+		}
+		if err := revokeAgentsOf(ctx, tx, userID, actor.Email); err != nil {
 			return err
 		}
 		if err := record(ctx, tx, event, "success", actor.Email, userID, ip); err != nil {

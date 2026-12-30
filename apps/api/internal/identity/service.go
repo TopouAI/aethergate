@@ -38,10 +38,12 @@ const (
 	StageFull      Stage = "full"
 )
 
-// Session is a signed-in browser. Only StageFull may use the API.
+// Session is a signed-in browser or a connected AI. Only StageFull may use the API.
 type Session struct {
 	Principal
-	Stage  Stage
+	Stage Stage
+	// Agent is set when an AI is calling. Principal is then the AI itself.
+	Agent  *Agent
 	digest []byte
 }
 
@@ -462,12 +464,15 @@ func (s *Service) ChangePassword(ctx context.Context, session Session, current, 
 	})
 }
 
-// storePassword signs out every browser except keep.
+// storePassword signs out every browser except keep, and every connected AI.
 func storePassword(ctx context.Context, tx pgx.Tx, userID, email, hash string, keep []byte, event, ip string) error {
 	if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, hash); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1 AND token_digest <> $2`, userID, append([]byte{}, keep...)); err != nil {
+		return err
+	}
+	if err := revokeAgentsOf(ctx, tx, userID, email); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM login_attempts WHERE subject = $1`, "password:"+email); err != nil {

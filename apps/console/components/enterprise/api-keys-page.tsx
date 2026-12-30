@@ -1,10 +1,11 @@
 "use client";
 
 import { Button, Card, Table } from "@heroui/react";
-import { CheckCircle2, ChevronRight, Copy, Gauge, KeyRound, Plus, Search, ShieldCheck, ShieldX, X } from "lucide-react";
+import { ChevronRight, Gauge, KeyRound, Plus, Search, ShieldCheck, ShieldX, X } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { createAPIKey as createAPIKeyRequest, listAPIKeys as listAPIKeysRequest, revokeAPIKey } from "@/lib/control-plane";
+import { KeySecret, type NewKey } from "@/components/enterprise/key-secret";
+import { collectAPIKeySecret, createAPIKey as createAPIKeyRequest, listAPIKeys as listAPIKeysRequest, revokeAPIKey } from "@/lib/control-plane";
 import { apiKeys as seedAPIKeys } from "@/lib/enterprise-data";
 import { useCan, useSession } from "@/lib/session";
 import type { APIKeyRecord, APIKeyStatus } from "@/types/enterprise";
@@ -71,25 +72,10 @@ function CreateKeyDialog({ onClose, onCreate }: { onClose: () => void; onCreate:
   );
 }
 
-function SecretDialog({ secret, onClose }: { secret: string; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    await navigator.clipboard.writeText(secret);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  }
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="API key secret">
-      <div className="w-full max-w-lg rounded-2xl border border-emerald-400/15 bg-panel shadow-2xl shadow-black/60">
-        <div className="p-6 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/20"><ShieldCheck size={20} /></span><h2 className="mt-4 text-base font-semibold text-heading">API key created</h2><p className="mt-2 text-xs leading-5 text-slate-500">Copy this secret now. For security it will not be shown again.</p><div className="mt-5 break-all rounded-xl border border-veil/8 bg-well/30 p-4 text-left font-mono text-xs leading-5 text-slate-200">{secret}</div><div className="mt-4 flex gap-2"><Button onPress={copy} className="h-9 flex-1 gap-2 bg-brand-500 text-xs text-white">{copied ? <CheckCircle2 size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy secret"}</Button><Button onPress={onClose} variant="tertiary" className="h-9 flex-1 border border-veil/8 bg-veil/[0.025] text-xs text-slate-300">I saved it</Button></div></div>
-      </div>
-    </div>
-  );
-}
-
 export function APIKeysPage() {
   const { user } = useSession();
-  const canManage = useCan("platform.manage");
+  const canCreate = useCan("platform.manage");
+  const canManage = useCan("keys.manage");
   // Sample keys are a preview for staff. A customer only ever sees real ones.
   const samples = user.organizationId ? [] : seedAPIKeys;
   const [keys, setKeys] = useState(samples);
@@ -97,7 +83,7 @@ export function APIKeysPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [selectedId, setSelectedId] = useState(samples[0]?.id ?? "");
   const [createOpen, setCreateOpen] = useState(false);
-  const [newSecret, setNewSecret] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState<NewKey | null>(null);
   const [apiState, setAPIState] = useState<"connecting" | "connected" | "fallback" | "saving">("connecting");
   void apiState;
 
@@ -141,7 +127,7 @@ export function APIKeysPage() {
     }).then(({ data, secret: issuedSecret }) => {
       setKeys((current) => current.map((item) => item.id === record.id ? data : item));
       setSelectedId(data.id);
-      setNewSecret(issuedSecret);
+      setNewKey({ name: data.name, secret: issuedSecret, edgeUrl: "" });
       setAPIState("connected");
     }).catch(() => {
       setKeys((current) => current.filter((item) => item.id !== record.id));
@@ -151,7 +137,7 @@ export function APIKeysPage() {
   }
 
   function revokeSelected() {
-    if (!selected || selected.status !== "active") return;
+    if (!selected || selected.status !== "active" || !window.confirm(`Revoke ${selected.name}? Programs that use it stop working at once.`)) return;
     setKeys((current) => current.map((key) => key.id === selected.id ? { ...key, status: "revoked" } : key));
     setAPIState("saving");
     void revokeAPIKey(selected.id).then(({ data }) => {
@@ -163,9 +149,17 @@ export function APIKeysPage() {
     });
   }
 
+  function collectSelected() {
+    if (!selected || !window.confirm(`Show ${selected.name} now? It is shown only once.`)) return;
+    void collectAPIKeySecret(selected.id).then(({ data, secret, meta }) => {
+      setKeys((current) => current.map((key) => key.id === data.id ? data : key));
+      setNewKey({ name: data.name, secret, edgeUrl: meta.edgeUrl });
+    }).catch((failure: unknown) => window.alert(failure instanceof Error ? failure.message : "The server did not answer. Try again."));
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5">
-      <section className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between"><div><div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-brand-300/80 uppercase"><KeyRound size={13} /> Gateway credentials</div><h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">API keys</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Issue project-scoped gateway credentials with model access, rate limits, expiration, rotation, and usage evidence.</p></div>{canManage && <Button onPress={() => setCreateOpen(true)} className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white"><Plus size={14} /> Create API key</Button>}</section>
+      <section className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between"><div><div className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-brand-300/80 uppercase"><KeyRound size={13} /> Gateway credentials</div><h1 className="text-2xl font-semibold tracking-[-0.035em] text-heading sm:text-3xl">API keys</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Issue project-scoped gateway credentials with model access, rate limits, expiration, rotation, and usage evidence.</p></div>{canCreate && <Button onPress={() => setCreateOpen(true)} className="h-9 gap-2 bg-brand-500 px-3 text-xs text-white"><Plus size={14} /> Create API key</Button>}</section>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
         { label: "Active keys", value: activeCount.toString(), hint: `${keys.length} total credentials`, icon: KeyRound },
@@ -179,11 +173,11 @@ export function APIKeysPage() {
       <section className={`grid min-w-0 gap-4 ${selected ? "2xl:grid-cols-[minmax(0,1fr)_380px]" : "grid-cols-1"}`}>
         <Card className="glass-panel min-w-0 overflow-hidden px-0 py-0"><Card.Header className="border-b border-veil/[0.055] p-4"><Card.Title className="text-sm font-medium text-slate-100">Credential registry</Card.Title><Card.Description className="mt-1 text-xs text-slate-600">{filtered.length} visible keys · secrets are never stored in this table</Card.Description></Card.Header><Card.Content className="p-0"><Table className="rounded-none border-0 bg-transparent"><Table.ScrollContainer><Table.Content aria-label="API key registry" className="min-w-[1020px]"><Table.Header>{[["key", "Key"], ["status", "Status"], ["project", "Project"], ["models", "Model access"], ["limits", "Limits"], ["spend", "Spend"], ["activity", "Last used"], ["open", ""]].map(([id, label]) => <Table.Column key={id} id={id} isRowHeader={id === "key"} className={`bg-veil/[0.018] text-[10px] font-medium tracking-wide text-slate-600 uppercase ${["limits", "spend"].includes(id) ? "text-right" : ""}`}>{label}</Table.Column>)}</Table.Header><Table.Body>{filtered.map((key) => <Table.Row key={key.id} id={key.id} onClick={() => setSelectedId(key.id)} className={`cursor-pointer border-t border-veil/[0.045] transition hover:bg-veil/[0.03] ${selectedId === key.id ? "bg-brand-400/[0.055]" : ""}`}><Table.Cell><p className="max-w-56 truncate text-xs font-medium text-slate-200">{key.name}</p><p className="mt-0.5 font-mono text-[10px] text-slate-600">{key.prefix}••••••••</p></Table.Cell><Table.Cell><KeyStatusBadge status={key.status} /></Table.Cell><Table.Cell><p className="max-w-44 truncate text-xs text-slate-300">{key.project}</p><p className="text-[10px] text-slate-600">{key.createdBy}</p></Table.Cell><Table.Cell><p className="max-w-44 truncate text-xs text-slate-300">{key.models.join(", ")}</p><p className="text-[10px] text-slate-600">{key.models.length} allowed</p></Table.Cell><Table.Cell className="text-right"><p className="font-mono text-[11px] text-slate-300">{key.rpm.toLocaleString()} RPM</p><p className="font-mono text-[10px] text-slate-600">{key.tpm.toLocaleString()} TPM</p></Table.Cell><Table.Cell className="text-right font-mono text-[11px] text-slate-300">${key.spendUsd.toFixed(2)}</Table.Cell><Table.Cell><p className="text-[11px] text-slate-400">{key.lastUsedAt ? new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(key.lastUsedAt)) : "Never"}</p><p className="text-[10px] text-slate-600">Expires {key.expiresAt ?? "never"}</p></Table.Cell><Table.Cell><ChevronRight className="ml-auto text-slate-700" size={14} /></Table.Cell></Table.Row>)}</Table.Body></Table.Content></Table.ScrollContainer></Table></Card.Content></Card>
 
-        {selected && <aside className="glass-panel sticky top-[76px] max-h-[calc(100vh-100px)] overflow-y-auto"><div className="border-b border-veil/[0.06] p-5"><div className="flex items-center justify-between"><span className="rounded-xl bg-brand-400/10 p-2 text-brand-300"><KeyRound size={17} /></span><KeyStatusBadge status={selected.status} /></div><h2 className="mt-4 text-base font-semibold text-heading">{selected.name}</h2><p className="mt-1 font-mono text-[10px] text-slate-600">{selected.prefix}••••••••••••</p></div><div className="space-y-5 p-5"><div className="grid grid-cols-2 gap-2">{[["RPM", selected.rpm.toLocaleString()], ["TPM", selected.tpm.toLocaleString()], ["Spend", `$${selected.spendUsd.toFixed(2)}`], ["Models", selected.models.length]].map(([label, value]) => <div key={label} className="rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-3"><p className="text-[9px] tracking-wider text-slate-600 uppercase">{label}</p><p className="mt-1.5 text-sm font-medium text-slate-200">{value}</p></div>)}</div><section><p className="mb-2 text-[10px] font-medium tracking-wider text-slate-500 uppercase">Allowed models</p><div className="flex flex-wrap gap-1.5">{selected.models.map((model) => <span key={model} className="rounded-lg bg-veil/[0.035] px-2 py-1.5 font-mono text-[10px] text-slate-300 ring-1 ring-inset ring-veil/[0.06]">{model}</span>)}</div></section><dl className="space-y-3 text-[11px]">{[["Project", selected.project], ["Created by", selected.createdBy], ["Created", selected.createdAt], ["Expires", selected.expiresAt ?? "Never"]].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-slate-600">{label}</dt><dd className="truncate text-slate-300">{value}</dd></div>)}</dl>{selected.status === "active" ? canManage && <Button onPress={revokeSelected} variant="tertiary" className="h-9 w-full gap-2 border border-rose-400/15 bg-rose-400/[0.045] text-xs text-rose-300"><ShieldX size={13} /> Revoke key</Button> : <div className="rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-3 text-center text-[11px] text-slate-500">This credential can no longer authenticate gateway requests.</div>}</div></aside>}
+        {selected && <aside className="glass-panel sticky top-[76px] max-h-[calc(100vh-100px)] overflow-y-auto"><div className="border-b border-veil/[0.06] p-5"><div className="flex items-center justify-between"><span className="rounded-xl bg-brand-400/10 p-2 text-brand-300"><KeyRound size={17} /></span><KeyStatusBadge status={selected.status} /></div><h2 className="mt-4 text-base font-semibold text-heading">{selected.name}</h2><p className="mt-1 font-mono text-[10px] text-slate-600">{selected.prefix}••••••••••••</p></div><div className="space-y-5 p-5"><div className="grid grid-cols-2 gap-2">{[["RPM", selected.rpm.toLocaleString()], ["TPM", selected.tpm.toLocaleString()], ["Spend", `$${selected.spendUsd.toFixed(2)}`], ["Models", selected.models.length]].map(([label, value]) => <div key={label} className="rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-3"><p className="text-[9px] tracking-wider text-slate-600 uppercase">{label}</p><p className="mt-1.5 text-sm font-medium text-slate-200">{value}</p></div>)}</div><section><p className="mb-2 text-[10px] font-medium tracking-wider text-slate-500 uppercase">Allowed models</p><div className="flex flex-wrap gap-1.5">{selected.models.map((model) => <span key={model} className="rounded-lg bg-veil/[0.035] px-2 py-1.5 font-mono text-[10px] text-slate-300 ring-1 ring-inset ring-veil/[0.06]">{model}</span>)}</div></section><dl className="space-y-3 text-[11px]">{[["Project", selected.project], ["Created by", selected.createdBy], ["Created", selected.createdAt], ["Expires", selected.expiresAt ?? "Never"]].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-slate-600">{label}</dt><dd className="truncate text-slate-300">{value}</dd></div>)}</dl>{selected.status === "active" && selected.secretIssued === false && canManage && <div className="rounded-xl border border-brand-400/15 bg-brand-400/[0.05] p-3"><p className="text-[11px] leading-5 text-slate-300">An AI created this key. It works as soon as somebody gets it.</p><Button onPress={collectSelected} className="mt-3 h-9 w-full gap-2 bg-brand-500 text-xs text-white"><KeyRound size={13} /> Get key</Button></div>}{selected.status === "active" ? canManage && <Button onPress={revokeSelected} variant="tertiary" className="h-9 w-full gap-2 border border-rose-400/15 bg-rose-400/[0.045] text-xs text-rose-300"><ShieldX size={13} /> Revoke key</Button> : <div className="rounded-xl border border-veil/[0.055] bg-veil/[0.018] p-3 text-center text-[11px] text-slate-500">This credential can no longer authenticate gateway requests.</div>}</div></aside>}
       </section>
 
       {createOpen && <CreateKeyDialog onClose={() => setCreateOpen(false)} onCreate={createKey} />}
-      {newSecret && <SecretDialog secret={newSecret} onClose={() => setNewSecret(null)} />}
+      {newKey && <KeySecret item={newKey} onClose={() => setNewKey(null)} />}
     </div>
   );
 }

@@ -101,6 +101,10 @@ The first LiteLLM startup may take longer while database tables are created.
 | API | `127.0.0.1:8080` | The Console and scripts on this server |
 | LiteLLM UI | `127.0.0.1:4000/ui` | Operators, through an SSH tunnel |
 
+Set `AETHERGATE_PUBLIC_EDGE_URL` in `.env` to the public address of the edge, for
+example `https://api.example.com`. The Console and the
+[CLI for AI tools](../../../docs/usage/ai-cli.md) show it next to new API keys.
+
 People sign in through the Console, which is not part of this stack yet: run
 `npm ci`, `npm run build` and then, in `apps/console`,
 `npm run start -- -H 127.0.0.1` on the same server, and put HTTPS in front of

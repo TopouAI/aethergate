@@ -13,6 +13,7 @@ Thank you for helping build AetherGate.
 
 - `apps/console`: user-facing Next.js application.
 - `apps/api`: Go control-plane API and domain rules.
+- `apps/cli`: Go command line that AI tools use to operate AetherGate.
 - `apps/worker`: Go background processing and usage ingestion.
 - `packages`: shared contracts, UI boundaries, SDKs, and repository configuration.
 - `deploy`: reviewed deployment source only, never live secrets or runtime data.

@@ -35,13 +35,17 @@ func registerIdentityRoutes(mux *http.ServeMux, logger *slog.Logger, service *id
 		"POST /api/v1/users/{userID}/reset-password": h.resetPassword,
 		"POST /api/v1/users/{userID}/reset-mfa":      h.resetMFA,
 	} {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			if h.service == nil {
-				writeError(w, http.StatusServiceUnavailable, "login_not_configured", "Accounts need PostgreSQL.")
-				return
-			}
-			handler(w, r)
-		})
+		mux.HandleFunc(pattern, h.needsAccounts(handler))
+	}
+}
+
+func (h *identityHandler) needsAccounts(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if h.service == nil {
+			writeError(w, http.StatusServiceUnavailable, "login_not_configured", "Accounts need PostgreSQL.")
+			return
+		}
+		handler(w, r)
 	}
 }
 
@@ -213,12 +217,20 @@ func (h *identityHandler) create(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &input) {
 		return
 	}
+	if input.WithoutLink = sessionFrom(r.Context()).Agent != nil; input.WithoutLink && !input.Role.IsCustomer() {
+		writeError(w, http.StatusUnprocessableEntity, "invalid_role", "The role must be customer_admin or customer_member.")
+		return
+	}
 	user, link, err := h.service.CreateUser(r.Context(), principalFrom(r.Context()), input, clientIP(r))
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"data": user, "passwordToken": link})
+	payload := map[string]any{"data": user}
+	if !input.WithoutLink {
+		payload["passwordToken"] = link
+	}
+	writeJSON(w, http.StatusCreated, payload)
 }
 
 func (h *identityHandler) resetPassword(w http.ResponseWriter, r *http.Request) {
@@ -237,10 +249,12 @@ func (h *identityHandler) setDisabled(disabled bool) http.HandlerFunc {
 	}
 }
 
+type roleInput struct {
+	Role identity.Role `json:"role"`
+}
+
 func (h *identityHandler) setRole(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		Role identity.Role `json:"role"`
-	}
+	var input roleInput
 	if !readBody(w, r, &input) {
 		return
 	}

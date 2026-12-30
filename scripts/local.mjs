@@ -109,14 +109,24 @@ async function waitFor(url) {
   throw new Error(`${url} did not start`);
 }
 
-async function createSampleAccounts(token) {
-  const api = `http://127.0.0.1:${ports.api}/api/v1`;
-  const call = async (method, route, body) => {
-    const response = await fetch(`${api}/${route}`, { method, body: body && JSON.stringify(body), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-AetherGate-Actor": "local-setup" } });
+function apiCaller(token) {
+  return async (method, route, body) => {
+    const response = await fetch(`http://127.0.0.1:${ports.api}/api/v1/${route}`, { method, body: body && JSON.stringify(body), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-AetherGate-Actor": "local-setup" } });
     const payload = await response.json();
     if (!response.ok) throw new Error(`${route}: ${payload.error?.message}`);
     return payload;
   };
+}
+
+/** A new database has models but no prices, and a model without one cannot be used. */
+async function createSamplePrices(call) {
+  if ((await call("GET", "billing/prices")).data.length > 0) return;
+  for (const { id } of (await call("GET", "models")).data) {
+    await call("POST", "billing/prices", { modelId: id, inputMicrosPerMillion: 2_000_000, cachedInputMicrosPerMillion: 500_000, outputMicrosPerMillion: 8_000_000 });
+  }
+}
+
+async function createSampleAccounts(call) {
   if ((await call("GET", "users")).data.length > 0) return;
   const links = [];
   const account = async (label, input) => {
@@ -157,15 +167,20 @@ try {
     console.log(`\nBefore go test, set AETHERGATE_TEST_DATABASE_URL to:\n${databaseURL}\n\nPress Ctrl+C to stop.`);
     setInterval(() => {}, 1 << 30);
   } else {
-    const api = path.join(home, windows ? "api.exe" : "api");
+    const program = (name) => path.join(home, windows ? `${name}.exe` : name);
+    const api = program("api");
     run(go, ["build", "-o", api, "./apps/api/cmd/server"]);
+    run(go, ["build", "-o", program("aethergate"), "./apps/cli/cmd/aethergate"]);
     start("API", api, [], { env });
     await waitFor(`http://127.0.0.1:${ports.api}/readyz`);
-    await createSampleAccounts(secrets.serviceToken);
+    const call = apiCaller(secrets.serviceToken);
+    await createSamplePrices(call);
+    await createSampleAccounts(call);
     start("Console", process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "-H", "127.0.0.1", "-p", String(ports.console)],
       { cwd: path.join(root, "apps", "console"), env: { ...process.env, AETHERGATE_API_URL: `http://127.0.0.1:${ports.api}/api/v1` } });
     await waitFor(`http://127.0.0.1:${ports.console}/api/health`);
     console.log(`\nConsole: http://localhost:${ports.console}   Press Ctrl+C to stop.`);
+    console.log(`To let an AI work here, tell it: use ${program("aethergate")} and read its help first. The Console is http://localhost:${ports.console}.`);
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -88,25 +87,26 @@ func (h *billingHandler) list(w http.ResponseWriter, data any, count int, err er
 // decode reads the body and the person every money change is signed with.
 func (h *billingHandler) decode(w http.ResponseWriter, r *http.Request, target any) (string, bool) {
 	actor := principalFrom(r.Context()).Email
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil || actor == "" {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := decodeJSON(r, target); err != nil || actor == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", "Send valid JSON.")
 		return "", false
 	}
 	return actor, true
 }
 
+type entryInput struct {
+	OrganizationID string  `json:"organizationId"`
+	Currency       string  `json:"currency"`
+	Kind           string  `json:"kind"`
+	AmountMicros   int64   `json:"amountMicros"`
+	RequestID      *string `json:"requestId"`
+	IdempotencyKey string  `json:"idempotencyKey"`
+	Note           string  `json:"note"`
+}
+
 func (h *billingHandler) post(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		OrganizationID string  `json:"organizationId"`
-		Currency       string  `json:"currency"`
-		Kind           string  `json:"kind"`
-		AmountMicros   int64   `json:"amountMicros"`
-		RequestID      *string `json:"requestId"`
-		IdempotencyKey string  `json:"idempotencyKey"`
-		Note           string  `json:"note"`
-	}
+	var input entryInput
 	actor, ok := h.decode(w, r, &input)
 	if !ok {
 		return
@@ -120,16 +120,18 @@ func (h *billingHandler) post(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"data": entry})
 }
 
+// All three prices are required: a missing one must not silently mean free.
+type priceInput struct {
+	ModelID                     string  `json:"modelId"`
+	OrganizationID              *string `json:"organizationId"`
+	Currency                    string  `json:"currency"`
+	InputMicrosPerMillion       *int64  `json:"inputMicrosPerMillion"`
+	CachedInputMicrosPerMillion *int64  `json:"cachedInputMicrosPerMillion"`
+	OutputMicrosPerMillion      *int64  `json:"outputMicrosPerMillion"`
+}
+
 func (h *billingHandler) setPrice(w http.ResponseWriter, r *http.Request) {
-	// All three prices are required: a missing one must not silently mean free.
-	var input struct {
-		ModelID                     string  `json:"modelId"`
-		OrganizationID              *string `json:"organizationId"`
-		Currency                    string  `json:"currency"`
-		InputMicrosPerMillion       *int64  `json:"inputMicrosPerMillion"`
-		CachedInputMicrosPerMillion *int64  `json:"cachedInputMicrosPerMillion"`
-		OutputMicrosPerMillion      *int64  `json:"outputMicrosPerMillion"`
-	}
+	var input priceInput
 	actor, ok := h.decode(w, r, &input)
 	if !ok {
 		return

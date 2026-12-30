@@ -34,6 +34,8 @@ type Organization struct {
 	Requests       int64     `json:"requests"`
 	Owner          string    `json:"owner"`
 	CreatedAt      time.Time `json:"createdAt"`
+	// CreatedByAgent ties an organization to the AI credential that imported it.
+	CreatedByAgent string `json:"-"`
 }
 
 type OrganizationFilter struct {
@@ -47,6 +49,8 @@ type CreateOrganizationInput struct {
 	Plan   string `json:"plan"`
 	Region string `json:"region"`
 	Owner  string `json:"owner"`
+
+	CreatedByAgent string `json:"-"`
 }
 
 type APIKey struct {
@@ -65,10 +69,14 @@ type APIKey struct {
 	CreatedAt    time.Time  `json:"createdAt"`
 	LastUsedAt   *time.Time `json:"lastUsedAt"`
 	ExpiresAt    *time.Time `json:"expiresAt"`
-	SecretDigest [32]byte   `json:"-"`
+	// SecretIssued is false while nobody has the secret yet: an AI created the
+	// key, and somebody still has to collect it.
+	SecretIssued bool     `json:"secretIssued"`
+	SecretDigest [32]byte `json:"-"`
 }
 
 type APIKeyFilter struct {
+	ID             string
 	OrganizationID string
 	Query          string
 	Status         string
@@ -84,6 +92,9 @@ type CreateAPIKeyInput struct {
 	TPM            int      `json:"tpm"`
 	CreatedBy      string   `json:"createdBy"`
 	ExpiresAt      *string  `json:"expiresAt"`
+
+	// WithoutSecret creates a key that works only after CollectAPIKeySecret.
+	WithoutSecret bool `json:"-"`
 }
 
 type CreatedAPIKey struct {
@@ -97,5 +108,8 @@ type Repository interface {
 	CreateOrganization(context.Context, Organization) (Organization, error)
 	ListAPIKeys(context.Context, APIKeyFilter) ([]APIKey, error)
 	CreateAPIKey(context.Context, APIKey) (APIKey, error)
+	// IssueAPIKeySecret stores the first real secret of a key. ErrInactive
+	// means that the key is revoked or that somebody already has its secret.
+	IssueAPIKeySecret(ctx context.Context, id, prefix string, digest [32]byte) (APIKey, error)
 	RevokeAPIKey(context.Context, string, string, time.Time) (APIKey, error)
 }

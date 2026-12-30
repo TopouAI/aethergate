@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +25,10 @@ func (f fakeSessions) Session(_ context.Context, token string) (identity.Session
 		return identity.Session{}, identity.ErrNoSession
 	}
 	return session, nil
+}
+
+func (f fakeSessions) AgentSession(ctx context.Context, token string) (identity.Session, error) {
+	return f.Session(ctx, token)
 }
 
 func person(role identity.Role, organization string) identity.Session {
@@ -66,7 +71,7 @@ func TestEveryRouteHasExactlyOneRule(t *testing.T) {
 	}
 	pattern := regexp.MustCompile(`"((?:GET|POST|PUT|PATCH|DELETE) /[^"]*)"(?:, |:)`)
 	for _, file := range files {
-		if name := file.Name(); strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && name != "access.go" {
+		if name := file.Name(); strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && name != "access.go" && name != "operations.go" {
 			source, err := os.ReadFile(name)
 			if err != nil {
 				t.Fatal(err)
@@ -117,6 +122,10 @@ func TestCustomersReachOnlyTheirRoutes(t *testing.T) {
 		"GET /api/v1/billing/accounts": "a-admin finance", "GET /api/v1/billing/entries": "a-admin finance",
 		"POST /api/v1/billing/entries": "finance", "POST /api/v1/billing/prices": "finance", "POST /api/v1/billing/requests/{requestID}/resolve": "finance",
 		"GET /api/v1/organizations": "finance", "GET /api/v1/organizations/{organizationID}": "finance",
+		"POST /api/v1/api-keys": "a-admin", "POST /api/v1/api-keys/{apiKeyID}/revoke": "a-admin", "POST /api/v1/api-keys/{apiKeyID}/secret": "a-admin",
+		"GET /api/v1/models": "a-admin", "GET /api/v1/workspaces": "a-admin", "POST /api/v1/workspaces": "a-admin", "GET /api/v1/projects": "a-admin", "POST /api/v1/projects": "a-admin",
+		"GET /api/v1/agents": "a-admin", "POST /api/v1/agents": "a-admin", "POST /api/v1/agents/lookup": "a-admin", "POST /api/v1/agents/{agentID}/revoke": "a-admin", "GET /api/v1/agent-activity": "a-admin",
+		"GET /api/v1/agent-requests": "a-admin finance", "POST /api/v1/agent-requests/{requestID}/approve": "a-admin finance", "POST /api/v1/agent-requests/{requestID}/reject": "a-admin finance",
 	}
 	for route, rule := range rules {
 		if rule.level != levelPermission {
@@ -185,6 +194,39 @@ func TestWritesAreSignedWithTheSession(t *testing.T) {
 	var values map[string]string
 	if err := json.Unmarshal(body, &values); err != nil || len(values) != 3 || values["createdBy"] != "me@example.test" || values["actorId"] != "id" || values["name"] != "n" {
 		t.Fatalf("%s", body)
+	}
+}
+
+// A body that the gate and a handler could read differently would let a caller
+// slip another organization or name past the gate.
+func TestAnUnclearBodyIsRefused(t *testing.T) {
+	handler := gatedHandler(ledger.NewMemory())
+	const other = `"organizationId":"org_b","name":"N"`
+	for route, rule := range rules {
+		if len(rule.signed) == 0 {
+			continue
+		}
+		method, path, _ := strings.Cut(regexp.MustCompile(`\{\w+\}`).ReplaceAllString(route, "x"), " ")
+		callers := []string{"admin"}
+		if slices.Contains(identity.CustomerAdmin.Permissions(), rule.permission) {
+			callers = append(callers, "a-admin")
+			for _, body := range []string{`{` + other + `}`, `{"ORGANIZATIONID":"org_b"}`, `{"organizationId":"org_a","organizationid":"org_b"}`, `{"organizationId":["org_b"]}`} {
+				if response := call(handler, "a-admin", method, path, body); response.Code != 403 {
+					t.Errorf("%s with %s: %d %s", route, body, response.Code, response.Body)
+				}
+			}
+		}
+		for _, who := range callers {
+			for _, body := range []string{`{` + other + `} x`, `{` + other + `}{}`, `{` + other, `[{` + other + `}]`, `null`, `"x"`} {
+				if response := call(handler, who, method, path, body); response.Code != 400 {
+					t.Errorf("%s as %s with %s: %d %s", route, who, body, response.Code, response.Body)
+				}
+			}
+		}
+	}
+	// Without a field to sign, the handler itself refuses it.
+	if response := call(handler, "admin", "POST", "/api/v1/organizations", `{"name":"N"} {"name":"M"}`); response.Code != 400 {
+		t.Errorf("two values in one body: %d %s", response.Code, response.Body)
 	}
 }
 

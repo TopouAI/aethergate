@@ -103,7 +103,9 @@ func (r *MemoryRepository) GetOrganization(_ context.Context, id string) (Organi
 func (r *MemoryRepository) CreateOrganization(_ context.Context, organization Organization) (Organization, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(r.organizations, func(existing Organization) bool { return strings.EqualFold(existing.Slug, organization.Slug) }) {
+	if slices.ContainsFunc(r.organizations, func(existing Organization) bool {
+		return strings.EqualFold(existing.Slug, organization.Slug) || organization.CreatedByAgent != "" && existing.CreatedByAgent == organization.CreatedByAgent
+	}) {
 		return Organization{}, ErrConflict
 	}
 	r.organizations = append([]Organization{organization}, r.organizations...)
@@ -116,7 +118,7 @@ func (r *MemoryRepository) ListAPIKeys(_ context.Context, filter APIKeyFilter) (
 	query := strings.ToLower(filter.Query)
 	items := make([]APIKey, 0, len(r.apiKeys))
 	for _, key := range r.apiKeys {
-		if filter.OrganizationID != "" && key.Organization != filter.OrganizationID {
+		if filter.OrganizationID != "" && key.Organization != filter.OrganizationID || filter.ID != "" && key.ID != filter.ID {
 			continue
 		}
 		if filter.Status != "" && filter.Status != "all" && key.Status != filter.Status {
@@ -139,6 +141,21 @@ func (r *MemoryRepository) CreateAPIKey(_ context.Context, key APIKey) (APIKey, 
 	}
 	r.apiKeys = append([]APIKey{key}, r.apiKeys...)
 	return key, nil
+}
+
+func (r *MemoryRepository) IssueAPIKeySecret(_ context.Context, id, prefix string, digest [32]byte) (APIKey, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for index := range r.apiKeys {
+		if key := &r.apiKeys[index]; key.ID == id {
+			if key.Status != "active" || key.SecretIssued {
+				return APIKey{}, ErrInactive
+			}
+			key.Prefix, key.SecretDigest, key.SecretIssued = prefix, digest, true
+			return *key, nil
+		}
+	}
+	return APIKey{}, ErrNotFound
 }
 
 func (r *MemoryRepository) RevokeAPIKey(_ context.Context, id, _ string, _ time.Time) (APIKey, error) {
@@ -175,7 +192,7 @@ func developmentOrganizations() []Organization {
 
 func developmentAPIKeys() []APIKey {
 	return []APIKey{
-		{ID: "key_01JY8KX2F3", Organization: "org_topoai", Name: "Engineering Copilot · Production", Prefix: "ag_live_7Tx9", Project: "Engineering Copilot", Status: "active", Models: []string{"claude-sonnet-4", "gpt-5-mini"}, RPM: 600, TPM: 1_200_000, SpendUSD: 2148.42, CreatedBy: "li.ming@topoai.dev", CreatedAt: time.Date(2026, 4, 12, 0, 0, 0, 0, time.UTC)},
-		{ID: "key_01JY8JZ4DA", Organization: "org_topoai", Name: "Legacy Migration", Prefix: "ag_live_1Lp7", Project: "Code Modernization", Status: "revoked", Models: []string{"deepseek-v3"}, RPM: 300, TPM: 900_000, SpendUSD: 631.88, CreatedBy: "wang.lei@topoai.dev", CreatedAt: time.Date(2026, 2, 8, 0, 0, 0, 0, time.UTC)},
+		{ID: "key_01JY8KX2F3", Organization: "org_topoai", Name: "Engineering Copilot · Production", Prefix: "ag_live_7Tx9", Project: "Engineering Copilot", Status: "active", Models: []string{"claude-sonnet-4", "gpt-5-mini"}, RPM: 600, TPM: 1_200_000, SpendUSD: 2148.42, CreatedBy: "li.ming@topoai.dev", SecretIssued: true, CreatedAt: time.Date(2026, 4, 12, 0, 0, 0, 0, time.UTC)},
+		{ID: "key_01JY8JZ4DA", Organization: "org_topoai", Name: "Legacy Migration", Prefix: "ag_live_1Lp7", Project: "Code Modernization", Status: "revoked", Models: []string{"deepseek-v3"}, RPM: 300, TPM: 900_000, SpendUSD: 631.88, CreatedBy: "wang.lei@topoai.dev", SecretIssued: true, CreatedAt: time.Date(2026, 2, 8, 0, 0, 0, 0, time.UTC)},
 	}
 }

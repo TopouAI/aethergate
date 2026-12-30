@@ -68,7 +68,7 @@ npm install
 npm run local
 ```
 
-The one-time password links are in `tmp/local/password-links.txt`.
+The one-time password links are in `tmp/local/password-links.txt`. AI tools such as Claude Code can operate AetherGate with the [`aethergate` CLI](./docs/usage/ai-cli.md).
 
 Or start only the Console:
 
@@ -118,7 +118,9 @@ The reviewed source for the existing `aethergate-litellm-stack` belongs in [`dep
 aethergate/
 |-- apps/
 |   |-- console/                 # Next.js, TypeScript, HeroUI v3
+|   |-- edge/                    # Go customer edge
 |   |-- api/                     # Go control-plane API
+|   |-- cli/                     # Go command line for AI tools
 |   `-- worker/                  # Go event and background workers
 |-- packages/
 |   |-- ui/                      # Shared UI and DataGrid boundary
@@ -142,6 +144,7 @@ aethergate/
 |   |-- architecture/
 |   |-- development/
 |   |-- deployment/
+|   |-- usage/
 |   `-- roadmap/
 |-- examples/
 |-- scripts/
