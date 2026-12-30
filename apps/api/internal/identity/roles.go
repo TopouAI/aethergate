@@ -21,16 +21,20 @@ const (
 	PlatformManage    Permission = "platform.manage"
 	OrganizationsRead Permission = "organizations.read" // the list of all customers
 	KeysRead          Permission = "keys.read"
+	KeysManage        Permission = "keys.manage"
+	ProjectsManage    Permission = "projects.manage"
 	UsageRead         Permission = "usage.read"
 	BillingRead       Permission = "billing.read"
 	BillingWrite      Permission = "billing.write"
 	UsersManage       Permission = "users.manage"
+	AgentsManage      Permission = "agents.manage"  // connect and disconnect AI tools
+	AgentsApprove     Permission = "agents.approve" // decide on what an AI asks for; the change itself needs its own permission too
 )
 
 var permissions = map[Role][]Permission{
-	PlatformAdmin:  {PlatformManage, OrganizationsRead, KeysRead, UsageRead, BillingRead, BillingWrite, UsersManage},
-	Finance:        {OrganizationsRead, UsageRead, BillingRead, BillingWrite},
-	CustomerAdmin:  {KeysRead, UsageRead, BillingRead, UsersManage},
+	PlatformAdmin:  {PlatformManage, OrganizationsRead, KeysRead, KeysManage, ProjectsManage, UsageRead, BillingRead, BillingWrite, UsersManage, AgentsManage, AgentsApprove},
+	Finance:        {OrganizationsRead, UsageRead, BillingRead, BillingWrite, AgentsApprove},
+	CustomerAdmin:  {KeysRead, KeysManage, ProjectsManage, UsageRead, BillingRead, UsersManage, AgentsManage, AgentsApprove},
 	CustomerMember: {KeysRead, UsageRead},
 }
 

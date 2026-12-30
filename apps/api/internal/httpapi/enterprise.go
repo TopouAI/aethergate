@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/topoai/aethergate/apps/api/internal/platform"
 )
@@ -11,12 +12,16 @@ import (
 type apiKeyRecord = platform.APIKey
 
 type enterpriseHandler struct {
-	service *platform.Service
-	source  string
+	service  *platform.Service
+	projects *platform.FoundationService // nil: the repository has no projects
+	source   string
 }
 
 func registerEnterpriseRoutes(mux *http.ServeMux, logger *slog.Logger, repository platform.Repository, source string) {
 	handler := &enterpriseHandler{service: platform.NewService(repository), source: source}
+	if foundation, ok := repository.(platform.FoundationRepository); ok {
+		handler.projects = platform.NewFoundationService(foundation)
+	}
 	mux.HandleFunc("GET /api/v1/organizations", handler.listOrganizations)
 	mux.HandleFunc("POST /api/v1/organizations", handler.createOrganization)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}", handler.getOrganization)
@@ -55,9 +60,16 @@ func (h *enterpriseHandler) createOrganization(w http.ResponseWriter, r *http.Re
 		writeError(w, http.StatusBadRequest, "invalid_json", "The request body must be valid JSON.")
 		return
 	}
+	session := sessionFrom(r.Context())
+	if session.Agent != nil {
+		input.CreatedByAgent = session.Agent.ID
+	}
+	if input.Owner == "" {
+		input.Owner = personBehind(session).Email
+	}
 	organization, err := h.service.CreateOrganization(r.Context(), input)
 	if err != nil {
-		writePlatformError(w, err, "organization_create_failed", "The organization could not be created.")
+		writePlatformError(w, err, "organization_create_failed", notCreated(err, "organization", "contact"))
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
@@ -93,9 +105,24 @@ func (h *enterpriseHandler) createAPIKey(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "invalid_json", "The request body must be valid JSON.")
 		return
 	}
+	session := sessionFrom(r.Context())
+	if session.Role.IsCustomer() || input.ProjectID != nil && input.Project == "" {
+		project, err := h.project(r, input)
+		if err != nil {
+			writePlatformError(w, err, "project_not_found", "The project does not exist.")
+			return
+		}
+		input.Project = project.Name
+	}
+	// What an AI reads ends up in its conversation, so it gets no secret here.
+	input.WithoutSecret = session.Agent != nil
 	created, err := h.service.CreateAPIKey(r.Context(), input)
 	if err != nil {
 		writePlatformError(w, err, "api_key_create_failed", "The API key could not be created.")
+		return
+	}
+	if input.WithoutSecret {
+		writeJSON(w, http.StatusCreated, map[string]any{"data": created.Record, "meta": map[string]string{"source": h.source, "secretVisibility": "collect"}})
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
@@ -105,13 +132,53 @@ func (h *enterpriseHandler) createAPIKey(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+func (h *enterpriseHandler) project(r *http.Request, input platform.CreateAPIKeyInput) (platform.Project, error) {
+	if input.ProjectID == nil || h.projects == nil {
+		return platform.Project{}, &platform.ValidationError{Code: "project_required", Message: "Send the projectId of the project that uses the key."}
+	}
+	projects, err := h.projects.ListProjects(r.Context(), input.OrganizationID, "")
+	if err != nil {
+		return platform.Project{}, err
+	}
+	index := slices.IndexFunc(projects, func(project platform.Project) bool { return project.ID == *input.ProjectID })
+	if index < 0 {
+		return platform.Project{}, platform.ErrNotFound
+	}
+	return projects[index], nil
+}
+
 func (h *enterpriseHandler) revokeAPIKey(w http.ResponseWriter, r *http.Request) {
-	key, err := h.service.RevokeAPIKey(r.Context(), r.PathValue("apiKeyID"), r.Header.Get("X-AetherGate-Actor"))
+	id, caller := r.PathValue("apiKeyID"), principalFrom(r.Context())
+	if caller.Role.IsCustomer() { // only their own keys
+		keys, err := h.service.ListAPIKeys(r.Context(), platform.APIKeyFilter{ID: id, OrganizationID: caller.OrganizationID})
+		if err == nil && len(keys) == 0 {
+			err = platform.ErrNotFound
+		}
+		if err != nil {
+			writePlatformError(w, err, "api_key_revoke_failed", "The API key could not be revoked.")
+			return
+		}
+	}
+	key, err := h.service.RevokeAPIKey(r.Context(), id, r.Header.Get(actorHeader))
 	if err != nil {
 		writePlatformError(w, err, "api_key_revoke_failed", "The API key could not be revoked.")
 		return
 	}
+	if caller.Role.IsCustomer() {
+		key.CreatedBy = ""
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": key})
+}
+
+// notCreated names the cause when the caller can fix it.
+func notCreated(err error, kind, parent string) string {
+	switch {
+	case errors.Is(err, platform.ErrConflict):
+		return "This name or slug already belongs to another " + kind + "."
+	case errors.Is(err, platform.ErrNotFound):
+		return "The " + parent + " does not exist."
+	}
+	return "The " + kind + " could not be created."
 }
 
 func writePlatformError(w http.ResponseWriter, err error, fallbackCode, fallbackMessage string) {

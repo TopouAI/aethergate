@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// AuditSourceAgent marks everything that an AI tool did or asked for.
+const AuditSourceAgent = "ai"
+
 type AuditEvent struct {
 	ID             string         `json:"id"`
 	OrganizationID string         `json:"organizationId"`
@@ -71,8 +74,10 @@ type AuditFilter struct {
 	ResourceID     string
 	Outcome        string
 	RiskLevel      string
+	Source         string
 	StartAt        *time.Time
 	EndAt          *time.Time
+	Limit          int // 0: everything
 }
 
 type AuditExportFilter struct {
@@ -189,23 +194,36 @@ func (s *AuditService) Append(ctx context.Context, input AppendAuditEventInput) 
 	if err != nil {
 		return AuditEvent{}, err
 	}
-	previous, err := s.repository.LatestAuditHash(ctx, input.OrganizationID)
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		return AuditEvent{}, err
-	}
 	event := AuditEvent{
 		ID: id, OrganizationID: input.OrganizationID, ActorID: input.ActorID, ActorEmail: input.ActorEmail,
 		Action: input.Action, ResourceType: input.ResourceType, ResourceID: input.ResourceID,
 		Outcome: input.Outcome, RiskLevel: input.RiskLevel, Source: input.Source, Reason: input.Reason,
 		RequestID: input.RequestID, IPAddress: input.IPAddress, UserAgent: input.UserAgent,
 		BeforeState: cloneAnyMap(input.BeforeState), AfterState: cloneAnyMap(input.AfterState),
-		PreviousHash: previous, CreatedAt: s.now().UTC(),
 	}
-	event.IntegrityHash, err = calculateAuditHash(event)
-	if err != nil {
-		return AuditEvent{}, err
+	for attempt := 1; ; attempt++ {
+		event.PreviousHash, err = s.repository.LatestAuditHash(ctx, input.OrganizationID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return AuditEvent{}, err
+		}
+		// PostgreSQL keeps microseconds; a finer time would not hash the same after reading.
+		event.CreatedAt = s.now().UTC().Truncate(time.Microsecond)
+		event.IntegrityHash, err = calculateAuditHash(event)
+		if err != nil {
+			return AuditEvent{}, err
+		}
+		saved, err := s.repository.AppendAuditEvent(ctx, event)
+		// Somebody else extended the chain in the meantime: link to their event.
+		if !errors.Is(err, ErrConflict) || attempt == 10 {
+			return saved, err
+		}
 	}
-	return s.repository.AppendAuditEvent(ctx, event)
+}
+
+// AgentActivity lists what AI tools did, newest first. An empty organization
+// means all of them.
+func (s *AuditService) AgentActivity(ctx context.Context, organizationID string) ([]AuditEvent, error) {
+	return s.repository.ListAuditEvents(ctx, AuditFilter{OrganizationID: organizationID, Source: AuditSourceAgent, Limit: 100})
 }
 
 func (s *AuditService) Verify(ctx context.Context, organizationID string) (AuditIntegrityResult, error) {

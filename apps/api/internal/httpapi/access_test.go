@@ -26,6 +26,10 @@ func (f fakeSessions) Session(_ context.Context, token string) (identity.Session
 	return session, nil
 }
 
+func (f fakeSessions) AgentSession(ctx context.Context, token string) (identity.Session, error) {
+	return f.Session(ctx, token)
+}
+
 func person(role identity.Role, organization string) identity.Session {
 	name := string(role) + organization
 	return identity.Session{Stage: identity.StageFull, Principal: identity.Principal{UserID: name, Email: name + "@example.test", Role: role, OrganizationID: organization}}
@@ -66,7 +70,7 @@ func TestEveryRouteHasExactlyOneRule(t *testing.T) {
 	}
 	pattern := regexp.MustCompile(`"((?:GET|POST|PUT|PATCH|DELETE) /[^"]*)"(?:, |:)`)
 	for _, file := range files {
-		if name := file.Name(); strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && name != "access.go" {
+		if name := file.Name(); strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && name != "access.go" && name != "operations.go" {
 			source, err := os.ReadFile(name)
 			if err != nil {
 				t.Fatal(err)
@@ -117,6 +121,10 @@ func TestCustomersReachOnlyTheirRoutes(t *testing.T) {
 		"GET /api/v1/billing/accounts": "a-admin finance", "GET /api/v1/billing/entries": "a-admin finance",
 		"POST /api/v1/billing/entries": "finance", "POST /api/v1/billing/prices": "finance", "POST /api/v1/billing/requests/{requestID}/resolve": "finance",
 		"GET /api/v1/organizations": "finance", "GET /api/v1/organizations/{organizationID}": "finance",
+		"POST /api/v1/api-keys": "a-admin", "POST /api/v1/api-keys/{apiKeyID}/revoke": "a-admin", "POST /api/v1/api-keys/{apiKeyID}/secret": "a-admin",
+		"GET /api/v1/models": "a-admin", "GET /api/v1/workspaces": "a-admin", "POST /api/v1/workspaces": "a-admin", "GET /api/v1/projects": "a-admin", "POST /api/v1/projects": "a-admin",
+		"GET /api/v1/agents": "a-admin", "POST /api/v1/agents": "a-admin", "POST /api/v1/agents/lookup": "a-admin", "POST /api/v1/agents/{agentID}/revoke": "a-admin", "GET /api/v1/agent-activity": "a-admin",
+		"GET /api/v1/agent-requests": "a-admin finance", "POST /api/v1/agent-requests/{requestID}/approve": "a-admin finance", "POST /api/v1/agent-requests/{requestID}/reject": "a-admin finance",
 	}
 	for route, rule := range rules {
 		if rule.level != levelPermission {

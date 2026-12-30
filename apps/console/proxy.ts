@@ -9,8 +9,9 @@ import { API_URL } from "@/lib/api-url";
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const headers = new Headers(request.headers);
-  // People sign in with the cookie. Only scripts inside the network use the token.
-  headers.delete("authorization");
+  // People sign in with the cookie, and AI tools have their own credentials.
+  // The service token works only for scripts next to the API.
+  if (!/^bearer ag_agent_/i.test(headers.get("authorization") ?? "")) headers.delete("authorization");
   headers.delete("x-aethergate-actor");
   return NextResponse.rewrite(new URL(`${API_URL}${pathname.slice("/api/v1".length)}${search}`), { request: { headers } });
 }

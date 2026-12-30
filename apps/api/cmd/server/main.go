@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -24,7 +25,11 @@ func main() {
 	repository, repositorySource, closeRepository := configureRepository(logger)
 	defer closeRepository()
 
-	options := httpapi.Options{Repository: repository, Source: repositorySource, ServiceToken: os.Getenv("AETHERGATE_ADMIN_TOKEN")}
+	options := httpapi.Options{Repository: repository, Source: repositorySource, ServiceToken: os.Getenv("AETHERGATE_ADMIN_TOKEN"), EdgeURL: strings.TrimSpace(os.Getenv("AETHERGATE_PUBLIC_EDGE_URL"))}
+	if edge, err := url.Parse(options.EdgeURL); options.EdgeURL != "" && (err != nil || edge.Host == "" || edge.Scheme != "https" && edge.Scheme != "http") {
+		logger.Error("AETHERGATE_PUBLIC_EDGE_URL must be a full address such as https://api.example.com")
+		os.Exit(1)
+	}
 	address := envOrDefault("AETHERGATE_API_ADDR", "127.0.0.1:8080")
 	if databaseURL := strings.TrimSpace(os.Getenv("AETHERGATE_DATABASE_URL")); databaseURL != "" {
 		store, accounts := openAccounts(logger, databaseURL)

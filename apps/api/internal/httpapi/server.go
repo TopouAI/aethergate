@@ -51,6 +51,8 @@ type Options struct {
 	Ledger       ledger.Store
 	Identity     *identity.Service
 	ServiceToken string
+	// EdgeURL is where customers send model calls, without /v1. It is only shown.
+	EdgeURL string
 	// OpenAccess treats every caller as an administrator. Sample data only.
 	OpenAccess bool
 }
@@ -93,7 +95,8 @@ func newHandler(logger *slog.Logger, options Options, gate *gate) http.Handler {
 	registerLiteLLMRoutes(mux)
 	registerBillingRoutes(mux, logger, options.Ledger)
 	registerIdentityRoutes(mux, logger, options.Identity)
-	return s.recoverPanic(s.accessLog(gate.protect(mux)))
+	gate.mux, gate.agents = mux, registerAgentRoutes(mux, logger, options, gate)
+	return s.recoverPanic(s.accessLog(gate.protect()))
 }
 
 func (s *server) health(w http.ResponseWriter, _ *http.Request) {

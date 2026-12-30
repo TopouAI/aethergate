@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -99,11 +100,11 @@ func (r *Repository) CreateOrganization(ctx context.Context, organization platfo
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO organizations (
 			id, name, slug, status, plan, region, owner_email,
-			monthly_cost_usd, budget_usd, request_count, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			monthly_cost_usd, budget_usd, request_count, created_at, created_by_agent
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))`,
 		organization.ID, organization.Name, organization.Slug, organization.Status, organization.Plan,
 		organization.Region, organization.Owner, organization.MonthlyCostUSD, organization.BudgetUSD,
-		organization.Requests, organization.CreatedAt)
+		organization.Requests, organization.CreatedAt, organization.CreatedByAgent)
 	if isUniqueViolation(err) {
 		return platform.Organization{}, platform.ErrConflict
 	}
@@ -118,7 +119,7 @@ func (r *Repository) ListAPIKeys(ctx context.Context, filter platform.APIKeyFilt
 		SELECT k.id, k.organization_id, k.name, k.prefix, k.project_id, k.project_name,
 		       k.status, COALESCE(array_agg(km.model_id) FILTER (WHERE km.model_id IS NOT NULL), '{}'),
 		       k.rpm, k.tpm, k.spend_usd, k.created_by, k.created_at,
-		       k.last_used_at, k.expires_at
+		       k.last_used_at, k.expires_at, k.secret_issued
 		FROM api_keys k
 		LEFT JOIN api_key_models km ON km.api_key_id = k.id
 		WHERE ($1 = '' OR k.organization_id = $1)
@@ -128,8 +129,9 @@ func (r *Repository) ListAPIKeys(ctx context.Context, filter platform.APIKeyFilt
 		       OR lower(k.project_name) LIKE '%' || lower($3) || '%'
 		       OR lower(k.created_by) LIKE '%' || lower($3) || '%'
 		       OR EXISTS (SELECT 1 FROM api_key_models search_models WHERE search_models.api_key_id = k.id AND lower(search_models.model_id) LIKE '%' || lower($3) || '%'))
+		  AND ($4 = '' OR k.id = $4)
 		GROUP BY k.id
-		ORDER BY k.created_at DESC`, filter.OrganizationID, filter.Status, filter.Query)
+		ORDER BY k.created_at DESC`, filter.OrganizationID, filter.Status, filter.Query, filter.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list api keys: %w", err)
 	}
@@ -158,10 +160,10 @@ func (r *Repository) CreateAPIKey(ctx context.Context, key platform.APIKey) (pla
 	_, err = tx.Exec(ctx, `
 		INSERT INTO api_keys (
 			id, organization_id, project_id, project_name, name, prefix, secret_digest,
-			status, rpm, tpm, spend_usd, created_by, created_at, last_used_at, expires_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			status, rpm, tpm, spend_usd, created_by, created_at, last_used_at, expires_at, secret_issued
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 		key.ID, key.Organization, key.ProjectID, key.Project, key.Name, key.Prefix, key.SecretDigest[:],
-		key.Status, key.RPM, key.TPM, key.SpendUSD, key.CreatedBy, key.CreatedAt, key.LastUsedAt, key.ExpiresAt)
+		key.Status, key.RPM, key.TPM, key.SpendUSD, key.CreatedBy, key.CreatedAt, key.LastUsedAt, key.ExpiresAt, key.SecretIssued)
 	if isForeignKeyViolation(err) {
 		return platform.APIKey{}, platform.ErrNotFound
 	}
@@ -185,6 +187,23 @@ func (r *Repository) CreateAPIKey(ctx context.Context, key platform.APIKey) (pla
 	return key, nil
 }
 
+func (r *Repository) IssueAPIKeySecret(ctx context.Context, id, prefix string, digest [32]byte) (platform.APIKey, error) {
+	command, err := r.pool.Exec(ctx, `
+		UPDATE api_keys SET prefix = $2, secret_digest = $3, secret_issued = true
+		WHERE id = $1 AND status = 'active' AND NOT secret_issued`, id, prefix, digest[:])
+	if isUniqueViolation(err) {
+		return platform.APIKey{}, platform.ErrConflict
+	}
+	if err != nil {
+		return platform.APIKey{}, fmt.Errorf("issue api key secret: %w", err)
+	}
+	key, err := r.apiKey(ctx, id)
+	if err == nil && command.RowsAffected() == 0 {
+		return platform.APIKey{}, platform.ErrInactive
+	}
+	return key, err
+}
+
 func (r *Repository) RevokeAPIKey(ctx context.Context, id, actor string, revokedAt time.Time) (platform.APIKey, error) {
 	command, err := r.pool.Exec(ctx, `
 		UPDATE api_keys
@@ -204,16 +223,18 @@ func (r *Repository) RevokeAPIKey(ctx context.Context, id, actor string, revoked
 		}
 		return platform.APIKey{}, platform.ErrInactive
 	}
-	keys, err := r.ListAPIKeys(ctx, platform.APIKeyFilter{Query: id})
+	return r.apiKey(ctx, id)
+}
+
+func (r *Repository) apiKey(ctx context.Context, id string) (platform.APIKey, error) {
+	keys, err := r.ListAPIKeys(ctx, platform.APIKeyFilter{ID: id})
 	if err != nil {
 		return platform.APIKey{}, err
 	}
-	for _, key := range keys {
-		if key.ID == id {
-			return key, nil
-		}
+	if len(keys) != 1 {
+		return platform.APIKey{}, platform.ErrNotFound
 	}
-	return platform.APIKey{}, platform.ErrNotFound
+	return keys[0], nil
 }
 
 type rowScanner interface {
@@ -239,12 +260,19 @@ func scanAPIKey(row rowScanner) (platform.APIKey, error) {
 	err := row.Scan(
 		&key.ID, &key.Organization, &key.Name, &key.Prefix, &key.ProjectID, &key.Project,
 		&key.Status, &key.Models, &key.RPM, &key.TPM, &key.SpendUSD, &key.CreatedBy,
-		&key.CreatedAt, &key.LastUsedAt, &key.ExpiresAt,
+		&key.CreatedAt, &key.LastUsedAt, &key.ExpiresAt, &key.SecretIssued,
 	)
 	if err != nil {
 		return platform.APIKey{}, err
 	}
 	return key, nil
+}
+
+// encodeJSON returns text on purpose. Without prepared statements pgx sends
+// bytes as bytea, and jsonb columns refuse that.
+func encodeJSON(value any) (string, error) {
+	encoded, err := json.Marshal(value)
+	return string(encoded), err
 }
 
 func isUniqueViolation(err error) bool {

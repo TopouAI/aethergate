@@ -120,11 +120,11 @@ func (r *Repository) GetNotificationPreference(ctx context.Context, organization
 }
 
 func (r *Repository) UpsertNotificationPreference(ctx context.Context, preference platform.NotificationPreference) (platform.NotificationPreference, error) {
-	destinations, err := json.Marshal(preference.Destinations)
+	destinations, err := encodeJSON(preference.Destinations)
 	if err != nil {
 		return platform.NotificationPreference{}, fmt.Errorf("marshal notification destinations: %w", err)
 	}
-	routes, err := json.Marshal(preference.CategoryChannels)
+	routes, err := encodeJSON(preference.CategoryChannels)
 	if err != nil {
 		return platform.NotificationPreference{}, fmt.Errorf("marshal notification category channels: %w", err)
 	}
@@ -187,7 +187,7 @@ func (r *Repository) GetNotificationEscalationPolicy(ctx context.Context, organi
 }
 
 func (r *Repository) CreateNotificationEscalationPolicy(ctx context.Context, policy platform.NotificationEscalationPolicy) (platform.NotificationEscalationPolicy, error) {
-	routes, err := json.Marshal(policy.Routes)
+	routes, err := encodeJSON(policy.Routes)
 	if err != nil {
 		return platform.NotificationEscalationPolicy{}, fmt.Errorf("marshal notification escalation routes: %w", err)
 	}

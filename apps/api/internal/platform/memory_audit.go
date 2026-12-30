@@ -13,7 +13,9 @@ func (r *MemoryRepository) ListAuditEvents(_ context.Context, filter AuditFilter
 	needle := strings.ToLower(filter.Query)
 	items := make([]AuditEvent, 0)
 	for _, event := range r.auditEvents {
-		if event.OrganizationID != filter.OrganizationID ||
+		if filter.OrganizationID != "" && event.OrganizationID != filter.OrganizationID ||
+			filter.Source != "" && event.Source != filter.Source ||
+			filter.Limit > 0 && len(items) == filter.Limit ||
 			filter.Actor != "" && !strings.Contains(strings.ToLower(event.ActorEmail+" "+event.ActorID), strings.ToLower(filter.Actor)) ||
 			filter.Action != "" && filter.Action != "all" && event.Action != filter.Action ||
 			filter.ResourceType != "" && filter.ResourceType != "all" && event.ResourceType != filter.ResourceType ||

@@ -53,11 +53,11 @@ func (r *Repository) GetReport(ctx context.Context, organizationID, id string) (
 }
 
 func (r *Repository) CreateReport(ctx context.Context, report platform.ReportSchedule) (platform.ReportSchedule, error) {
-	recipients, err := json.Marshal(report.Recipients)
+	recipients, err := encodeJSON(report.Recipients)
 	if err != nil {
 		return platform.ReportSchedule{}, fmt.Errorf("marshal report recipients: %w", err)
 	}
-	filters, err := json.Marshal(report.Filters)
+	filters, err := encodeJSON(report.Filters)
 	if err != nil {
 		return platform.ReportSchedule{}, fmt.Errorf("marshal report filters: %w", err)
 	}
